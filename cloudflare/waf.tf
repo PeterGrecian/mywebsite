@@ -62,7 +62,7 @@ resource "cloudflare_page_rule" "pi_fleet_rate_limit" {
 #   2. A rate limit, which is general and catches the next scanner that
 #      probes paths nobody has thought of yet.
 #
-# Free plan allows 5 custom rules and 1 rate-limiting rule; this uses 2 of 5
+# Free plan allows 5 custom rules and 1 rate-limiting rule; this uses 3 of 5
 # and the single rate-limit slot. Unlike the page rules in this file, custom
 # rules and rate limits are separate quotas — they do not consume the three
 # page-rule slots that dns.tf's apex redirect competes for.
@@ -109,6 +109,16 @@ resource "cloudflare_ruleset" "scanner_block" {
       or (lower(http.request.uri.path) contains "/mlflow/")
       or (lower(http.request.uri.path) contains "/tmui/")
     EOT
+  }
+
+  # 2026-12-01: PoliasBot (159.69.192.101, Hetzner) crawled the astro night
+  # pages ~1,000 times in 3 days while S3 egress rose to ~20 GB/day. A small
+  # unknown crawler with nothing to give back: blocked outright.
+  rules {
+    action      = "block"
+    description = "Unwanted crawlers (PoliasBot)"
+    enabled     = true
+    expression  = "(lower(http.user_agent) contains \"poliasbot\")"
   }
 }
 

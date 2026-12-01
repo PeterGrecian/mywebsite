@@ -2620,6 +2620,15 @@ def _route_robots_txt(rq):
             'Disallow: /t3\n'
             'Disallow: /rcr\n'
             'Disallow: /us-vs-the-machines\n'
+            # 2026-12-01: crawlers on these pages pulled ~20 GB/day of S3
+            # egress through the presigned image/video links they carry.
+            'Disallow: /astro/*/night\n'
+            'Disallow: /skycam\n'
+            'Disallow: /springcam\n'
+            'Disallow: /stereo\n'
+            '\n'
+            'User-agent: PoliasBot\n'
+            'Disallow: /\n'
         )
     }
 
