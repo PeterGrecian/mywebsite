@@ -62,7 +62,7 @@ resource "cloudflare_page_rule" "pi_fleet_rate_limit" {
 #   2. A rate limit, which is general and catches the next scanner that
 #      probes paths nobody has thought of yet.
 #
-# Free plan allows 5 custom rules and 1 rate-limiting rule; this uses 3 of 5
+# Free plan allows 5 custom rules and 1 rate-limiting rule; this uses 4 of 5
 # and the single rate-limit slot. Unlike the page rules in this file, custom
 # rules and rate limits are separate quotas — they do not consume the three
 # page-rule slots that dns.tf's apex redirect competes for.
@@ -119,6 +119,24 @@ resource "cloudflare_ruleset" "scanner_block" {
     description = "Unwanted crawlers (PoliasBot)"
     enabled     = true
     expression  = "(lower(http.user_agent) contains \"poliasbot\")"
+  }
+
+  # 2026-12-03: the S3 egress was really Meta (AS32934, 26 GB on 12-02, a
+  # browser user agent, ignoring robots.txt) plus scrapers on AWS EC2
+  # us-east-1 (AS14618, 5 GB), pulling presigned full-res mp4s off these
+  # pages. Found by tools/s3-egress-watch. facebookexternalhit is let
+  # through so link previews of shared pages still work.
+  rules {
+    action      = "block"
+    description = "Meta and EC2 scrapers off the camera pages"
+    enabled     = true
+    expression  = <<-EOT
+      (ip.src.asnum in {32934 14618})
+      and not (lower(http.user_agent) contains "facebookexternalhit")
+      and (starts_with(http.request.uri.path, "/astro")
+        or starts_with(http.request.uri.path, "/skycam")
+        or starts_with(http.request.uri.path, "/springcam"))
+    EOT
   }
 }
 
