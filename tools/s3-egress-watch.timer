@@ -1,0 +1,9 @@
+[Unit]
+Description=s3-egress-watch daily (S3 access logs lag a few hours)
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

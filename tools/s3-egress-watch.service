@@ -1,0 +1,7 @@
+[Unit]
+Description=s3-egress-watch: yesterday's S3 downloads by network/IP/UA/file, alert over 3 GB
+
+[Service]
+Type=oneshot
+ExecStart=%h/mywebsite/tools/s3-egress-watch --threshold-gb 3
+Nice=15
