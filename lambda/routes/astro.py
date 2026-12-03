@@ -791,18 +791,18 @@ def _section(sec):
     shared_poster = urls.get("thumb.jpg") or urls.get("max.jpg", "")
 
     def video_card(n, key, poster_key, title, cap):
-        # Serve the -web encode (1280 wide, faststart, ~5 MB against 130-180
-        # MB); offer the full-res as a download and as the zoom source.
-        # Older nights without a web encode play the full-res directly.
+        # Serve only the -web encode (1280 wide, faststart, capped at a few
+        # MB). The full-res is NOT linked or swapped in on zoom any more
+        # (2026-12-03): crawlers (Meta's above all) followed the full-res
+        # links and pulled 150-650 MB files, ~25 GB/day of S3 egress.
+        # Older nights without a web encode still play the full-res until
+        # the backfill gives them one.
         web_url = urls.get(key.replace(".mp4", "-web.mp4"))
-        full = urls.get(key)
-        url = web_url or full
+        url = web_url or urls.get(key)
         if not url:
             return None
-        dl = (f' &middot; <a class="dl" href="{full}">full-res</a>'
-              if web_url and full else "")
         return _story_card(n, title, _video(url, urls.get(poster_key) or shared_poster,
-                                      full if web_url else None), cap + dl, prov)
+                                      None), cap, prov)
 
     # --- the numbers, told as a sentence plus a stats strip
     anchor = s.get("anchor") if isinstance(s.get("anchor"), dict) else {}
