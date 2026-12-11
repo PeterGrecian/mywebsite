@@ -3,6 +3,7 @@
 import base64
 import html
 import json
+import math
 import os
 import re
 
@@ -177,8 +178,6 @@ SITREP_INDEX = {
     "eclipticam-v3w": "eclipticam/index.json",
     "eclipticam-hq16": "eclipticam-hq16/index.json",
 }
-_SKY_FILL = {"clear": "var(--accent)", "partial": "var(--warning)",
-             "cloudy": "var(--text-secondary)"}
 _JOB_WORDS = {
     "publish-night-cam": "processing night",
     "nightly-cam": "processing night",
@@ -186,7 +185,10 @@ _JOB_WORDS = {
     "ship-night": "shipping frames to the archive",
     "eclipticam-ship-night": "shipping frames to the archive",
 }
-SITREP_WEEKS = 7
+SITREP_NIGHTS = 20
+# One colour per camera, fixed so a camera keeps its colour.
+SITREP_COLOURS = {"astrocam": "#007AFF", "xoverpi": "#FF9500",
+                  "eclipticam-v3w": "#34C759", "eclipticam-hq16": "#AF52DE"}
 
 
 def _london(iso):
@@ -208,7 +210,7 @@ def _hours(seconds):
     return f"{h:.0f} h" if h >= 1 else f"{seconds / 60:.0f} min"
 
 
-def sitrep_nights(now_utc, n=SITREP_WEEKS * 7):
+def sitrep_nights(now_utc, n=SITREP_NIGHTS):
     """The last n night labels, oldest first. A night is named by its
     evening; the newest is the last one that has fully ended (8 h slack so
     a night still being processed in the morning counts as 'last night')."""
@@ -217,70 +219,97 @@ def sitrep_nights(now_utc, n=SITREP_WEEKS * 7):
     return [(last - timedelta(days=i)).isoformat() for i in range(n - 1, -1, -1)]
 
 
-def _weeks_chart(nights, rows, stops):
-    """SVG: x is a week of nights (ending last night), one line per week for
-    SITREP_WEEKS weeks, newest bold in the accent colour, older ones fading.
-    y is darkness in stops, lower is darker. Under the axis, a sky dot for
-    each night of the newest week. Missing nights leave gaps."""
-    W, left, right, top, bot, dot_y = 300, 26, 292, 6, 86, 100
-    xs = [left + i * (right - left) / 6 for i in range(7)]
-    weeks = [nights[i:i + 7] for i in range(0, len(nights), 7)]  # oldest first
-    got = [stops[d] for d in nights if stops.get(d) is not None]
-    parts = []
-    if got:
-        lo, hi = min(got), max(got)
-        span = (hi - lo) or 1.0
-        def y_of(v):  # darker (fewer stops) sits lower
-            return bot - (v - lo) / span * (bot - top)
-        for v in (lo, hi):
-            parts.append(f'<text x="{left - 4}" y="{y_of(v) + 3:.1f}" text-anchor="end" '
-                         f'font-size="8" fill="var(--text-secondary)">{v:.1f}</text>')
-        nw = len(weeks)
-        for wi, wk in enumerate(weeks):
-            newest = wi == nw - 1
-            colour = "var(--accent)" if newest else "var(--text-secondary)"
-            width = 2.2 if newest else 1
-            opacity = 1 if newest else 0.25 + 0.5 * wi / max(nw - 2, 1)
-            label = f"week ending {_sr_day(wk[-1])}"
-            seg, segs = [], []
-            for x, d in zip(xs, wk):
-                v = stops.get(d)
-                if v is None:
-                    segs.append(seg); seg = []
-                else:
-                    seg.append((x, y_of(v), d, v))
-            segs.append(seg)
-            for sg in segs:
-                if len(sg) > 1:
-                    pts = " ".join(f"{x:.1f},{y:.1f}" for x, y, _, _ in sg)
-                    parts.append(f'<polyline points="{pts}" fill="none" stroke="{colour}" '
-                                 f'stroke-width="{width}" stroke-opacity="{opacity:.2f}" '
-                                 f'stroke-linejoin="round"><title>{label}</title></polyline>')
-                for x, y, d, v in sg:
-                    parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{2.6 if newest else 1.6}" '
-                                 f'fill="{colour}" fill-opacity="{opacity:.2f}">'
-                                 f'<title>{_sr_day(d)}: {v:.2f} stops</title></circle>')
-    for x, d in zip(xs, weeks[-1]):
-        r = rows.get(d) or {}
-        status, sky = r.get("status", "missing"), r.get("sky", "unknown")
-        tip = f"{_sr_day(d)}: {status}" + (f", {sky}" if status == "ok" else "")
-        if r.get("reason") and status != "ok":
-            tip += f" ({r['reason']})"
-        tip = html.escape(tip)
-        if status in ("failed", "missing", "skipped"):
-            parts.append(f'<circle cx="{x:.1f}" cy="{dot_y}" r="4" fill="none" '
-                         f'stroke="var(--error)" stroke-width="1.5"><title>{tip}</title></circle>')
-        elif status == "ok" and sky in _SKY_FILL:
-            parts.append(f'<circle cx="{x:.1f}" cy="{dot_y}" r="4.5" fill="{_SKY_FILL[sky]}">'
-                         f'<title>{tip}</title></circle>')
-        else:  # queued, running, or ok with the sky not judged
-            parts.append(f'<circle cx="{x:.1f}" cy="{dot_y}" r="4" fill="none" '
-                         f'stroke="var(--text-secondary)" stroke-width="1.5"><title>{tip}</title></circle>')
-        from datetime import date
-        parts.append(f'<text x="{x:.1f}" y="{dot_y + 15}" text-anchor="middle" font-size="8" '
-                     f'fill="var(--text-secondary)">{date.fromisoformat(d):%a}</text>')
-    return (f'<svg class="spark" viewBox="0 0 {W} 120" role="img" '
-            f'aria-label="Darkness by night of the week, last {len(weeks)} weeks">{"".join(parts)}</svg>')
+def _cams_chart(nights, cams, stops_by_cam):
+    """SVG: how dark the sky was, one line per camera over the last nights.
+    Like the usual night and week charts: bits on the left, lower is darker,
+    mag/arcsec^2 on the right. Each camera's bits are first turned into
+    mag/arcsec^2 with its own calibration (SKY_MAG), then drawn on the Astro
+    Camera's bits scale, so the lines are on one sky scale and comparable.
+    A camera with no calibration (FirstScope) is left off the chart.
+    Missing nights leave gaps."""
+    ref = _sky_cal("astrocam", nights[-1])
+    if not ref:
+        return ""
+    to_ref = lambda m: ref[2] + (ref[1] - m) / MAG_PER_STOP
+    eq = {}
+    for c in cams:
+        for d, v in stops_by_cam.get(c, {}).items():
+            m = sky_mag(c, d, v)
+            if m is not None:
+                eq.setdefault(c, {})[d] = to_ref(m)
+    cams = [c for c in cams if eq.get(c)]
+    raw_by_cam, stops_by_cam = stops_by_cam, eq
+    W, H = 340, 190
+    L, R, T, B = 34, 306, 8, 160
+    n = len(nights)
+    xs = [L + i * (R - L) / (n - 1) for i in range(n)]
+    vals = [v for c in cams for d in nights
+            for v in [stops_by_cam.get(c, {}).get(d)] if v is not None]
+    if not vals:
+        return ""
+    lo = math.floor(min(vals) * 2) / 2
+    hi = math.ceil(max(vals) * 2) / 2
+    if hi - lo < 1:
+        hi = lo + 1
+    y_of = lambda v: B - (v - lo) / (hi - lo) * (B - T)
+    step = 0.5 if hi - lo <= 3 else 1.0
+    g = []
+    # Left axis: bits (Astro Camera scale), with grid.
+    t = lo
+    while t <= hi + 1e-9:
+        y = y_of(t)
+        g.append(f'<line x1="{L}" x2="{R}" y1="{y:.1f}" y2="{y:.1f}" stroke="var(--divider)" stroke-width="0.6"/>'
+                 f'<text x="{L - 4}" y="{y + 3:.1f}" text-anchor="end" font-size="8" '
+                 f'fill="var(--text-secondary)">{t:.1f}</text>')
+        t += step
+    # Right axis: mag/arcsec^2 on the Astro Camera's current calibration.
+    cal = ref
+    if cal:
+        m_of = lambda v: cal[1] - MAG_PER_STOP * (v - cal[2])
+        to_s = lambda m: cal[2] + (cal[1] - m) / MAG_PER_STOP
+        mstep = 0.5 if hi - lo <= 3 else 1.0
+        m = math.ceil(m_of(hi) / mstep) * mstep
+        while m <= m_of(lo) + 1e-9:
+            y = y_of(to_s(m))
+            g.append(f'<text x="{R + 4}" y="{y + 3:.1f}" font-size="8" '
+                     f'fill="var(--text-secondary)">{m:.1f}</text>')
+            m += mstep
+    g.append(f'<text transform="translate(9,{(T + B) / 2:.0f}) rotate(-90)" text-anchor="middle" '
+             f'font-size="8" fill="var(--text-secondary)">sky brightness, bits (Astro Camera)</text>')
+    if cal:
+        g.append(f'<text transform="translate({W - 6},{(T + B) / 2:.0f}) rotate(90)" text-anchor="middle" '
+                 f'font-size="8" fill="var(--text-secondary)">mag/arcsec\u00b2 (Gaia G)</text>')
+    # Date ticks: every 4th night, counted back from the newest.
+    from datetime import date
+    for i in range(n - 1, -1, -4):
+        d = date.fromisoformat(nights[i])
+        g.append(f'<line x1="{xs[i]:.1f}" x2="{xs[i]:.1f}" y1="{B}" y2="{B + 3}" stroke="var(--text-secondary)" stroke-width="0.6"/>'
+                 f'<text x="{xs[i]:.1f}" y="{B + 13}" text-anchor="middle" font-size="8" '
+                 f'fill="var(--text-secondary)">{d.day} {d:%b}</text>')
+    g.append(f'<text x="{(L + R) / 2:.0f}" y="{H - 4}" text-anchor="middle" font-size="8" '
+             f'fill="var(--text-secondary)">night of (evening date)</text>')
+    for c in cams:
+        col = SITREP_COLOURS.get(c, "var(--text)")
+        st = stops_by_cam.get(c, {})
+        name = SITREP_CAMS[c][0]
+        seg = []
+        for x, d in zip(xs + [None], nights + [None]):
+            v = st.get(d) if d else None
+            if v is None:
+                if len(seg) > 1:
+                    g.append(f'<polyline points="{" ".join(f"{a:.1f},{b:.1f}" for a, b in seg)}" '
+                             f'fill="none" stroke="{col}" stroke-width="1.6" stroke-linejoin="round">'
+                             f'<title>{html.escape(name)}</title></polyline>')
+                seg = []
+                continue
+            y = y_of(v)
+            seg.append((x, y))
+            raw = raw_by_cam[c][d]
+            tip = f"{name}, {_sr_day(d)}: {sky_mag(c, d, raw):.2f} mag/arcsec\u00b2 ({raw:.2f} bits on its own scale)"
+            g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{col}">'
+                     f'<title>{html.escape(tip)}</title></circle>')
+    return (f'<svg class="spark" viewBox="0 0 {W} {H}" role="img" '
+            f'aria-label="How dark the sky was, the last {n} nights, one line per camera">{"".join(g)}</svg>')
 
 
 def render_sitrep(sitrep, stops_by_cam, now_utc):
@@ -325,45 +354,48 @@ def render_sitrep(sitrep, stops_by_cam, now_utc):
         out.append(f'<p class="sr-head">{" &middot; ".join(head)}</p>')
     if act:
         out.append(f'<ul class="sr-act">{"".join(act)}</ul>')
-    # One card per nightly camera.
+    # One line per nightly camera, then one chart of all of them.
+    cams, rows_html = [], []
+    last = nights[-1]
     for c in sitrep.get("cameras", []):
         cid = c.get("camera")
         if not c.get("expected_nightly") or cid not in SITREP_CAMS:
             continue
+        cams.append(cid)
         title, link = SITREP_CAMS[cid]
         rows = {r["night"]: r for r in c.get("nights", []) if r.get("night")}
         stops = stops_by_cam.get(cid, {})
-        last = nights[-1]
         r = rows.get(last) or {"status": "missing"}
         st = r.get("status", "missing")
         if st == "ok":
-            bits = [r.get("sky", "unknown")] if r.get("sky") != "unknown" else ["sky not judged"]
+            bits = [r["sky"]] if r.get("sky") not in (None, "unknown") else []
             if stops.get(last) is not None:
-                bits.append(f"{stops[last]:.2f} stops")
-            if r.get("n_frames"):
-                bits.append(f"{r['n_frames']:,} frames")
-            line, cls = " &middot; ".join(e(b) for b in bits), ""
+                bits.append(f"{stops[last]:.2f} bits")
+                ms = sky_mag(cid, last, stops[last])
+                if ms:
+                    bits.append(f"{ms:.1f} mag/arcsec\u00b2")
+            line, cls = e(", ".join(bits) or "done"), ""
         elif st in ("queued", "running"):
-            line, cls = e(st + (": " + r["reason"] if r.get("reason") else "")), ""
+            line, cls = e("still processing" if st == "running" else "waiting to be processed"), ""
         else:
             line, cls = e(st + (": " + r["reason"] if r.get("reason") else "")), " sr-bad"
-        ok_nights = [d for d in nights if (rows.get(d) or {}).get("status") == "ok"]
-        late = (not ok_nights) or ok_nights[-1] < nights[-2]
-        badge = '<span class="sr-late">late</span>' if late else ""
-        got = [stops[d] for d in nights if stops.get(d) is not None]
-        rng = (f'Darkness in stops by night of the week, the last {SITREP_WEEKS} weeks: '
-               f'this week in blue, older weeks fading. Lower is darker.'
-               if got else 'No darkness figures yet.')
-        out.append(
-            f'<a class="sr-cam" href="{link}"><div class="sr-title">{e(title)}{badge}</div>'
-            f'<div class="sr-last{cls}">Last night ({_sr_day(last)}): {line}</div>'
-            f'{_weeks_chart(nights, rows, stops)}'
-            f'<div class="sr-axis"><span>{rng}</span></div></a>')
-    out.append('<div class="sr-key"><span class="k" style="background:var(--accent)"></span>clear '
-               '<span class="k" style="background:var(--warning)"></span>partial '
-               '<span class="k" style="background:var(--text-secondary)"></span>cloudy '
-               '<span class="k ring"></span>not judged yet '
-               '<span class="k ring bad"></span>no night</div>')
+        ok = [d for d in nights if (rows.get(d) or {}).get("status") == "ok"]
+        badge = ('<span class="sr-late">late</span>'
+                 if (not ok) or ok[-1] < nights[-2] else "")
+        sw = SITREP_COLOURS.get(cid, "var(--text)")
+        rows_html.append(f'<a class="sr-row" href="{link}"><span class="sw" style="background:{sw}"></span>'
+                         f'<span class="sr-name">{e(title)}{badge}</span>'
+                         f'<span class="sr-last{cls}">{line}</span></a>')
+    out.append(f'<p class="sr-head" style="margin-top:0.6rem">Last night ({_sr_day(last)}):</p>')
+    out.append(f'<div class="sr-rows">{"".join(rows_html)}</div>')
+    chart = _cams_chart(nights, cams, stops_by_cam)
+    if chart:
+        out.append(f'<div class="sr-chart"><div class="sr-ctitle">How dark the sky was, '
+                   f'the last {len(nights)} nights</div>{chart}'
+                   f'<div class="sr-cap">Each night\'s darkest stretch, one line per camera, '
+                   f'all on one sky scale: each camera\'s own reading is turned into '
+                   f'mag/arcsec\u00b2 and drawn on the Astro Camera\'s bits. Lower is darker. '
+                   f'FirstScope has no mag calibration yet, so it is not drawn.</div></div>')
     return "".join(out)
 
 
@@ -406,18 +438,18 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     .sr-head {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0 0 0.4rem; }}
     .sr-warn {{ color: var(--warning); font-size: 0.85rem; margin: 0 0 0.6rem; }}
     .sr-act {{ list-style: none; padding: 0; margin: 0 0 0.8rem; font-size: 0.85rem; line-height: 1.5; }}
-    .sr-cam {{ display: block; background: var(--card-bg); border-radius: 12px; padding: 0.8rem 1rem 0.6rem; margin-bottom: 0.6rem; text-decoration: none; color: inherit; }}
-    .sr-title {{ font-weight: 600; color: var(--accent); font-size: 0.95rem; }}
+    .sr-rows {{ background: var(--card-bg); border-radius: 12px; padding: 0.3rem 0.8rem; margin-bottom: 0.6rem; }}
+    .sr-row {{ display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0; text-decoration: none; color: inherit; font-size: 0.85rem; border-bottom: 1px solid var(--divider); }}
+    .sr-row:last-child {{ border-bottom: none; }}
+    .sr-row .sw {{ flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; }}
+    .sr-name {{ font-weight: 600; color: var(--accent); }}
+    .sr-row .sr-last {{ margin: 0 0 0 auto; text-align: right; color: var(--text-secondary); }}
+    .sr-row .sr-bad {{ color: var(--error); }}
+    .sr-chart {{ background: var(--card-bg); border-radius: 12px; padding: 0.7rem 0.6rem 0.5rem; margin-bottom: 1.5rem; }}
+    .sr-ctitle {{ font-weight: 600; font-size: 0.9rem; text-align: center; margin-bottom: 0.3rem; }}
+    .sr-cap {{ color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin-top: 0.3rem; }}
     .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
-    .sr-last {{ font-size: 0.85rem; margin: 0.25rem 0 0.3rem; }}
-    .sr-bad {{ color: var(--error); }}
     .spark {{ display: block; width: 100%; height: auto; }}
-    .sr-axis {{ display: flex; justify-content: space-between; color: var(--text-secondary); font-size: 0.7rem; gap: 0.5rem; }}
-    .sr-axis span:nth-child(2) {{ text-align: center; }}
-    .sr-key {{ color: var(--text-secondary); font-size: 0.75rem; margin: 0 0 1.5rem; }}
-    .sr-key .k {{ display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin: 0 0.25rem 0 0.6rem; vertical-align: middle; }}
-    .sr-key .k.ring {{ border: 1.5px solid var(--text-secondary); width: 0.45rem; height: 0.45rem; }}
-    .sr-key .k.ring.bad {{ border-color: var(--error); }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
     :root[data-theme="light"] .subtitle, :root[data-theme="light"] .intro, :root[data-theme="light"] .cam-desc {{ color: var(--text); }}
   </style>
