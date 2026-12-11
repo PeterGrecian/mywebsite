@@ -4059,10 +4059,37 @@ def _route_astro(rq):
                                            bucket=ASTRO_BUCKET)
     except Exception:
         pass
+    # Sitrep: astro-pipeline's state/pipeline/sitrep.json plus each nightly
+    # camera's index.json (for per-night darkness). Fetched in parallel; any
+    # failure degrades to a "not available" line, never a broken hub.
+    from routes.astro import render_sitrep, SITREP_INDEX
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _get_json(key):
+        try:
+            body = s3_client().get_object(Bucket=ASTRO_BUCKET, Key=key)['Body'].read()
+            return json.loads(body)
+        except Exception:
+            return None
+    keys = ['state/pipeline/sitrep.json'] + list(SITREP_INDEX.values())
+    with ThreadPoolExecutor(max_workers=len(keys)) as pool:
+        got = dict(zip(keys, pool.map(_get_json, keys)))
+    stops_by_cam = {}
+    for cam, key in SITREP_INDEX.items():
+        idx = got.get(key) or {}
+        stops_by_cam[cam] = {n['night']: n['stops'] for n in idx.get('nights', [])
+                             if n.get('night') and isinstance(n.get('stops'), (int, float))}
+    try:
+        sitrep_html = render_sitrep(got.get('state/pipeline/sitrep.json'), stops_by_cam,
+                                    datetime.now(timezone.utc))
+    except Exception as e:
+        print(f"astro sitrep render failed: {e}")
+        sitrep_html = ''
     return {
         'statusCode': 200,
         'body': render_astro_hub(theme_css_js=THEME_CSS_JS,
-                                 dark_chart_url=dark_chart_url),
+                                 dark_chart_url=dark_chart_url,
+                                 sitrep_html=sitrep_html),
         'headers': {'Content-Type': 'text/html; charset=utf-8'}
     }
 

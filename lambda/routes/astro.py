@@ -162,7 +162,212 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
 </html>'''
 
 
-def render_astro_hub(*, theme_css_js, dark_chart_url=None):
+# Sitrep: the cameras the pipeline runs nightly, in hub order. Keys are
+# sitrep.json camera ids (astro-pipeline's astro-sitrep, s3 state/pipeline/).
+SITREP_CAMS = {
+    "astrocam": ("Astro Camera", "/astro/astrocam"),
+    "xoverpi": ("FirstScope", "/astro/firstscope"),
+    "eclipticam-v3w": ("Ecliptic Camera, wide", "/astro/eclipticam"),
+    "eclipticam-hq16": ("Ecliptic Camera, HQ 16 mm", "/astro/eclipticam"),
+}
+# Where each camera's per-night darkness (index.json "stops") lives.
+SITREP_INDEX = {
+    "astrocam": "astrocam/index.json",
+    "xoverpi": "xoverpi/index.json",
+    "eclipticam-v3w": "eclipticam/index.json",
+    "eclipticam-hq16": "eclipticam-hq16/index.json",
+}
+_SKY_FILL = {"clear": "var(--accent)", "partial": "var(--warning)",
+             "cloudy": "var(--text-secondary)"}
+_JOB_WORDS = {
+    "publish-night-cam": "processing night",
+    "nightly-cam": "processing night",
+    "derot-after-ship": "derotating and stacking",
+    "ship-night": "shipping frames to the archive",
+    "eclipticam-ship-night": "shipping frames to the archive",
+}
+SITREP_WEEKS = 7
+
+
+def _london(iso):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    return dt.astimezone(ZoneInfo("Europe/London"))
+
+
+def _sr_day(night):
+    """'2026-12-10' -> 'Thu 10 Dec'."""
+    from datetime import date
+    d = date.fromisoformat(night)
+    return f"{d:%a} {d.day} {d:%b}"
+
+
+def _hours(seconds):
+    h = seconds / 3600
+    return f"{h:.0f} h" if h >= 1 else f"{seconds / 60:.0f} min"
+
+
+def sitrep_nights(now_utc, n=SITREP_WEEKS * 7):
+    """The last n night labels, oldest first. A night is named by its
+    evening; the newest is the last one that has fully ended (8 h slack so
+    a night still being processed in the morning counts as 'last night')."""
+    from datetime import timedelta
+    last = (now_utc - timedelta(hours=8)).date() - timedelta(days=1)
+    return [(last - timedelta(days=i)).isoformat() for i in range(n - 1, -1, -1)]
+
+
+def _weeks_chart(nights, rows, stops):
+    """SVG: x is a week of nights (ending last night), one line per week for
+    SITREP_WEEKS weeks, newest bold in the accent colour, older ones fading.
+    y is darkness in stops, lower is darker. Under the axis, a sky dot for
+    each night of the newest week. Missing nights leave gaps."""
+    W, left, right, top, bot, dot_y = 300, 26, 292, 6, 86, 100
+    xs = [left + i * (right - left) / 6 for i in range(7)]
+    weeks = [nights[i:i + 7] for i in range(0, len(nights), 7)]  # oldest first
+    got = [stops[d] for d in nights if stops.get(d) is not None]
+    parts = []
+    if got:
+        lo, hi = min(got), max(got)
+        span = (hi - lo) or 1.0
+        def y_of(v):  # darker (fewer stops) sits lower
+            return bot - (v - lo) / span * (bot - top)
+        for v in (lo, hi):
+            parts.append(f'<text x="{left - 4}" y="{y_of(v) + 3:.1f}" text-anchor="end" '
+                         f'font-size="8" fill="var(--text-secondary)">{v:.1f}</text>')
+        nw = len(weeks)
+        for wi, wk in enumerate(weeks):
+            newest = wi == nw - 1
+            colour = "var(--accent)" if newest else "var(--text-secondary)"
+            width = 2.2 if newest else 1
+            opacity = 1 if newest else 0.25 + 0.5 * wi / max(nw - 2, 1)
+            label = f"week ending {_sr_day(wk[-1])}"
+            seg, segs = [], []
+            for x, d in zip(xs, wk):
+                v = stops.get(d)
+                if v is None:
+                    segs.append(seg); seg = []
+                else:
+                    seg.append((x, y_of(v), d, v))
+            segs.append(seg)
+            for sg in segs:
+                if len(sg) > 1:
+                    pts = " ".join(f"{x:.1f},{y:.1f}" for x, y, _, _ in sg)
+                    parts.append(f'<polyline points="{pts}" fill="none" stroke="{colour}" '
+                                 f'stroke-width="{width}" stroke-opacity="{opacity:.2f}" '
+                                 f'stroke-linejoin="round"><title>{label}</title></polyline>')
+                for x, y, d, v in sg:
+                    parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{2.6 if newest else 1.6}" '
+                                 f'fill="{colour}" fill-opacity="{opacity:.2f}">'
+                                 f'<title>{_sr_day(d)}: {v:.2f} stops</title></circle>')
+    for x, d in zip(xs, weeks[-1]):
+        r = rows.get(d) or {}
+        status, sky = r.get("status", "missing"), r.get("sky", "unknown")
+        tip = f"{_sr_day(d)}: {status}" + (f", {sky}" if status == "ok" else "")
+        if r.get("reason") and status != "ok":
+            tip += f" ({r['reason']})"
+        tip = html.escape(tip)
+        if status in ("failed", "missing", "skipped"):
+            parts.append(f'<circle cx="{x:.1f}" cy="{dot_y}" r="4" fill="none" '
+                         f'stroke="var(--error)" stroke-width="1.5"><title>{tip}</title></circle>')
+        elif status == "ok" and sky in _SKY_FILL:
+            parts.append(f'<circle cx="{x:.1f}" cy="{dot_y}" r="4.5" fill="{_SKY_FILL[sky]}">'
+                         f'<title>{tip}</title></circle>')
+        else:  # queued, running, or ok with the sky not judged
+            parts.append(f'<circle cx="{x:.1f}" cy="{dot_y}" r="4" fill="none" '
+                         f'stroke="var(--text-secondary)" stroke-width="1.5"><title>{tip}</title></circle>')
+        from datetime import date
+        parts.append(f'<text x="{x:.1f}" y="{dot_y + 15}" text-anchor="middle" font-size="8" '
+                     f'fill="var(--text-secondary)">{date.fromisoformat(d):%a}</text>')
+    return (f'<svg class="spark" viewBox="0 0 {W} 120" role="img" '
+            f'aria-label="Darkness by night of the week, last {len(weeks)} weeks">{"".join(parts)}</svg>')
+
+
+def render_sitrep(sitrep, stops_by_cam, now_utc):
+    """The /astro sitrep: what ran, what is running, last night per camera.
+    Everything comes from sitrep.json (astro-pipeline) and the cameras'
+    index.json stops; nothing here is typed in, so it cannot go stale
+    without saying so."""
+    if not sitrep:
+        return ('<h2 class="section">Sitrep</h2><p class="sr-warn">'
+                'The pipeline status is not available just now.</p>')
+    from datetime import datetime, timezone
+    e = html.escape
+    nights = sitrep_nights(now_utc)
+    gen = sitrep.get("generated_utc")
+    out = ['<h2 class="section">Sitrep</h2>']
+    head = []
+    if gen:
+        age = (now_utc - datetime.fromisoformat(gen.replace("Z", "+00:00"))).total_seconds()
+        head.append(f'Pipeline status at {_london(gen):%H:%M}')
+        if age > 3600:
+            out.append(f'<p class="sr-warn">The pipeline status is {_hours(age)} old: '
+                       'its reporter may have stopped.</p>')
+    for h in sitrep.get("hosts", []):
+        if not h.get("reachable", True):
+            out.append(f'<p class="sr-warn">{e(h["host"])} cannot be reached, so its '
+                       'rows below may be out of date.</p>')
+    # Running now, and the next dawn runs.
+    act = []
+    for j in sitrep.get("running", []):
+        cam = SITREP_CAMS.get(j.get("camera"), (j.get("camera") or j.get("host", ""),))[0]
+        what = _JOB_WORDS.get(j.get("job"), j.get("job", "a job"))
+        if j.get("night") and what == "processing night":
+            what += f" {_sr_day(j['night'])}"
+        act.append(f'<li><b>Running:</b> {e(cam)}, {e(what)} '
+                   f'({_hours(j.get("elapsed_s", 0))} so far)</li>')
+    for j in sitrep.get("queued", []):
+        if j.get("job") == "dawn-publish" and j.get("due_utc"):
+            cam = SITREP_CAMS.get(j.get("camera"), (j.get("camera", ""),))[0]
+            act.append(f'<li><b>Next:</b> {e(cam)}, tonight\'s frames processed at dawn, '
+                       f'about {_london(j["due_utc"]):%H:%M}</li>')
+    if head:
+        out.append(f'<p class="sr-head">{" &middot; ".join(head)}</p>')
+    if act:
+        out.append(f'<ul class="sr-act">{"".join(act)}</ul>')
+    # One card per nightly camera.
+    for c in sitrep.get("cameras", []):
+        cid = c.get("camera")
+        if not c.get("expected_nightly") or cid not in SITREP_CAMS:
+            continue
+        title, link = SITREP_CAMS[cid]
+        rows = {r["night"]: r for r in c.get("nights", []) if r.get("night")}
+        stops = stops_by_cam.get(cid, {})
+        last = nights[-1]
+        r = rows.get(last) or {"status": "missing"}
+        st = r.get("status", "missing")
+        if st == "ok":
+            bits = [r.get("sky", "unknown")] if r.get("sky") != "unknown" else ["sky not judged"]
+            if stops.get(last) is not None:
+                bits.append(f"{stops[last]:.2f} stops")
+            if r.get("n_frames"):
+                bits.append(f"{r['n_frames']:,} frames")
+            line, cls = " &middot; ".join(e(b) for b in bits), ""
+        elif st in ("queued", "running"):
+            line, cls = e(st + (": " + r["reason"] if r.get("reason") else "")), ""
+        else:
+            line, cls = e(st + (": " + r["reason"] if r.get("reason") else "")), " sr-bad"
+        ok_nights = [d for d in nights if (rows.get(d) or {}).get("status") == "ok"]
+        late = (not ok_nights) or ok_nights[-1] < nights[-2]
+        badge = '<span class="sr-late">late</span>' if late else ""
+        got = [stops[d] for d in nights if stops.get(d) is not None]
+        rng = (f'Darkness in stops by night of the week, the last {SITREP_WEEKS} weeks: '
+               f'this week in blue, older weeks fading. Lower is darker.'
+               if got else 'No darkness figures yet.')
+        out.append(
+            f'<a class="sr-cam" href="{link}"><div class="sr-title">{e(title)}{badge}</div>'
+            f'<div class="sr-last{cls}">Last night ({_sr_day(last)}): {line}</div>'
+            f'{_weeks_chart(nights, rows, stops)}'
+            f'<div class="sr-axis"><span>{rng}</span></div></a>')
+    out.append('<div class="sr-key"><span class="k" style="background:var(--accent)"></span>clear '
+               '<span class="k" style="background:var(--warning)"></span>partial '
+               '<span class="k" style="background:var(--text-secondary)"></span>cloudy '
+               '<span class="k ring"></span>not judged yet '
+               '<span class="k ring bad"></span>no night</div>')
+    return "".join(out)
+
+
+def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     cards = "".join(_card(c) for c in CAMERAS)
     # Last night's darkness is the news, so it sits above the cameras (Peter, 11-24).
     dark_html = ""
@@ -198,6 +403,21 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None):
     .section {{ font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin: 1.6rem 0 0.6rem; }}
     .badge {{ display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.5rem; font-size: 0.7rem; font-weight: 400; color: var(--text-secondary); background: var(--divider, #2C2C2E); border-radius: 6px; vertical-align: middle; }}
     .footer {{ text-align: center; color: var(--text-secondary); font-size: 0.75rem; margin: 2rem 0 1rem; }}
+    .sr-head {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0 0 0.4rem; }}
+    .sr-warn {{ color: var(--warning); font-size: 0.85rem; margin: 0 0 0.6rem; }}
+    .sr-act {{ list-style: none; padding: 0; margin: 0 0 0.8rem; font-size: 0.85rem; line-height: 1.5; }}
+    .sr-cam {{ display: block; background: var(--card-bg); border-radius: 12px; padding: 0.8rem 1rem 0.6rem; margin-bottom: 0.6rem; text-decoration: none; color: inherit; }}
+    .sr-title {{ font-weight: 600; color: var(--accent); font-size: 0.95rem; }}
+    .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
+    .sr-last {{ font-size: 0.85rem; margin: 0.25rem 0 0.3rem; }}
+    .sr-bad {{ color: var(--error); }}
+    .spark {{ display: block; width: 100%; height: auto; }}
+    .sr-axis {{ display: flex; justify-content: space-between; color: var(--text-secondary); font-size: 0.7rem; gap: 0.5rem; }}
+    .sr-axis span:nth-child(2) {{ text-align: center; }}
+    .sr-key {{ color: var(--text-secondary); font-size: 0.75rem; margin: 0 0 1.5rem; }}
+    .sr-key .k {{ display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin: 0 0.25rem 0 0.6rem; vertical-align: middle; }}
+    .sr-key .k.ring {{ border: 1.5px solid var(--text-secondary); width: 0.45rem; height: 0.45rem; }}
+    .sr-key .k.ring.bad {{ border-color: var(--error); }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
     :root[data-theme="light"] .subtitle, :root[data-theme="light"] .intro, :root[data-theme="light"] .cam-desc {{ color: var(--text); }}
   </style>
@@ -206,7 +426,8 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None):
   <div class="container">
     <h1>Astro</h1>
     <div class="subtitle">Long exposure, wide angle, automated astronomy.</div>
-    <p class="intro">Whilst Surbiton is hardly a dystopian concrete jungle, it does have a darkness score of 18.1 mag/arcsec&sup2; as I measured it, so patience is very much required to see the astonishing beauty of the night sky. I should have a bumper sticker saying &ldquo;urban astronomers do it all night every night, and then do it in software.&rdquo; <a href="/astro/project" style="color: var(--accent);">The project explained</a></p>
+    <p class="intro">Whilst Surbiton is hardly a dystopian concrete jungle, it does have a darkness score of 18.1 mag/arcsec&sup2; as I measured it, so patience is very much required to see the astonishing beauty of the night sky. I should have a bumper sticker saying &ldquo;urban astronomers do it all night every night.&rdquo; <a href="/astro/project" style="color: var(--accent);">The project explained</a></p>
+{sitrep_html}
 {dark_html}
 {cards}
 {collections}
