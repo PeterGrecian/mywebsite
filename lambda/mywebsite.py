@@ -4078,7 +4078,8 @@ def _route_astro(rq):
     for cam, key in SITREP_INDEX.items():
         idx = got.get(key) or {}
         stops_by_cam[cam] = {n['night']: n['stops'] for n in idx.get('nights', [])
-                             if n.get('night') and isinstance(n.get('stops'), (int, float))}
+                             if n.get('night') and not n.get('excluded')
+                             and isinstance(n.get('stops'), (int, float))}
     try:
         sitrep_html = render_sitrep(got.get('state/pipeline/sitrep.json'), stops_by_cam,
                                     datetime.now(timezone.utc))
