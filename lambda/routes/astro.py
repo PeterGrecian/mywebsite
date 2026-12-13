@@ -1659,6 +1659,22 @@ def render_eclipticam_subnav(active_slug):
     return f'<nav class="subnav">{"".join(items)}</nav>'
 
 
+def _night_tier(summary):
+    """How big a night's calendar tile is, from how much of it was dark
+    (Peter 2026-12-13, idea 569): 30-min chunks darker than 16.5 mag/arcsec^2,
+    the same verdict astro-storage culls raw frames by. 0 dark: tiny; 1-2:
+    small; 3 or more but under half the night: medium; at least half: full.
+    No figures (older index, uncalibrated camera): full, as before."""
+    dc, n = summary.get("dark_chunks"), summary.get("chunks")
+    if not isinstance(dc, int) or not isinstance(n, int) or n <= 0:
+        return "full"
+    if dc == 0:
+        return "tiny"
+    if dc <= 2:
+        return "small"
+    return "full" if dc * 2 >= n else "medium"
+
+
 def render_astro_camera_calendar(*, theme_css_js, title, camera,
                                  nights_with_meta,
                                  combined_brightness_url=None,
@@ -1768,12 +1784,19 @@ def render_astro_camera_calendar(*, theme_css_js, title, camera,
                 poster = f'<img src="{thumb}" alt="{night}" loading="lazy">'
             else:
                 poster = f'<div class="no-thumb">{_no_thumb_text(s)}</div>'
+            tier = _night_tier(s)
+            if tier in ("tiny", "small"):
+                dc = s.get("dark_chunks") or 0
+                stats = ("cloudy" if dc == 0 else
+                         f"{dc * 30} min dark") + (f" &middot; {stats}" if tier == "small" and stats else "")
             cards.append(
-                f'<a class="night-card" href="/astro/{camera}/night/{night}">'
+                f'<a class="night-card tier-{tier}" href="/astro/{camera}/night/{night}">'
                 f'<div class="night-thumb">{poster}</div>'
                 f'<div class="night-meta"><span class="night-date">{night}</span>'
                 f'<span class="night-stats">{stats}</span></div></a>')
-        cards_html = f'<div class="night-grid">{"".join(cards)}</div>'
+        tiered = any(_night_tier(n.get("summary") or {}) != "full" for n in nights_with_meta)
+        cards_html = (f'<div class="night-grid{" tiered" if tiered else ""}">'
+                      f'{"".join(cards)}</div>')
 
     return f'''<!DOCTYPE html>
 <html lang="en">
@@ -1793,6 +1816,13 @@ def render_astro_camera_calendar(*, theme_css_js, title, camera,
     .subnav-link.active {{ background: var(--accent, #007AFF); border-color: var(--accent, #007AFF); color: #fff; }}
     .night-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; }}
     .night-card {{ display: block; background: var(--card-bg); overflow: hidden; text-decoration: none; color: inherit; }}
+    .night-grid.tiered {{ display: flex; flex-wrap: wrap; align-items: flex-start; }}
+    .night-grid.tiered .night-card {{ flex: 1 1 280px; max-width: 360px; }}
+    .night-grid.tiered .night-card.tier-medium {{ flex: 1 1 200px; max-width: 260px; }}
+    .night-grid.tiered .night-card.tier-small {{ flex: 0 1 150px; }}
+    .night-grid.tiered .night-card.tier-tiny {{ flex: 0 1 110px; }}
+    .night-card.tier-small .night-meta, .night-card.tier-tiny .night-meta {{ font-size: 0.75rem; flex-wrap: wrap; }}
+    .night-card.tier-tiny .night-thumb {{ opacity: 0.6; }}
     .night-card:hover {{ opacity: 0.85; }}
     .night-thumb {{ aspect-ratio: 2304 / 1064; background: #000; overflow: hidden; }}
     .night-thumb img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}

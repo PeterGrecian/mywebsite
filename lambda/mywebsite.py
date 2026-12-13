@@ -4742,6 +4742,10 @@ def _route_x55(rq):
                             'verdict': entry.get('verdict'),
                             # capture window for no-preview cards
                             'frames_utc': entry.get('frames_utc'),
+                            # 30-min chunks darker than 16.5 mag/arcsec2:
+                            # sizes the tile (idea 569, astro-storage's cull verdict)
+                            'dark_chunks': entry.get('dark_chunks'),
+                            'chunks': entry.get('chunks'),
                         }})
 
             if manifest is None:
