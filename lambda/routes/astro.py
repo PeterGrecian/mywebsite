@@ -261,7 +261,7 @@ SITREP_CHART_WEEKS = 12
 # v3w +0.25 (IQR 0.14-0.32, 14 nights), hq16 +1.53 (1.38-1.66, 6 nights:
 # its provisional cal looks ~1.5 mag bright), xoverpi 18.1 at 2.81 bits
 # (IQR +-0.12 mag, 8 nights). Night pages keep the cameras' own SKY_MAG.
-SITREP_MATCH = {"eclipticam-v3w": 0.25, "eclipticam-hq16": 1.53}
+SITREP_MATCH = {"eclipticam-v3w": 0.25, "eclipticam-hq16": 0.74}  # hq16: 1.53 less the 0.79 its new star-based cal moved
 SITREP_MATCHED_ZERO = {}  # xoverpi now has SKY_MAG (same 18.1 at 2.81)
 
 
@@ -838,7 +838,9 @@ SKY_MAG = {
                  ("2026-10-17", 18.1, 4.27, True)],
     "eclipticam": _ECLIPTICAM_V3W_MAG,
     "eclipticam-v3w": _ECLIPTICAM_V3W_MAG,
-    "eclipticam-hq16": [("2026-10-14", 17.8, 5.49, True)],
+    # Star-based, astro-science 2026-12-13 (1511 Hipparcos stars, 12-11);
+    # optics-only, so from 10-14. Replaces 17.8 @ 5.49, which was on the wrong basis.
+    "eclipticam-hq16": [("2026-10-14", 15.56, 9.51, False)],
     "canon": [("2026-08-10", 18.1, 8.80, True)],
     # Provisional, matched to astrocam on clear moonless nights, not star-based
     # (astro xoverpi/camera.json sky_mag_notes, 2026-12-13).
