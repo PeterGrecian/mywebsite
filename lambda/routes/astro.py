@@ -252,7 +252,7 @@ def moon_phases(start, end):
     return sorted(out)
 
 
-SITREP_CHART_WEEKS = 6
+SITREP_CHART_WEEKS = 12
 # matplotlib's default cycle, as on the usual night and week charts.
 SITREP_COLOURS = {"astrocam": "#1f77b4", "xoverpi": "#ff7f0e",
                   "eclipticam-v3w": "#2ca02c", "eclipticam-hq16": "#9467bd"}
@@ -279,7 +279,7 @@ def _cams_chart(last_night, cams, stops_by_cam):
     days = [start + timedelta(days=i) for i in range(ndays)]
     W, H = 520, 360
     L, R, T, B = 44, 470, 30, 300
-    MTOP, MBOT = 12.0, 20.5
+    MTOP, MBOT = 14.0, 20.5
     x_of = lambda i: L + (i + 0.5) / ndays * (R - L)
     y_of = lambda m: T + (m - MTOP) / (MBOT - MTOP) * (B - T)
     ink, grey, font = "#000", "#555", 'font-family="DejaVu Sans, Arial, sans-serif"'
@@ -309,7 +309,7 @@ def _cams_chart(last_night, cams, stops_by_cam):
             g.append(f'<line x1="{xl:.1f}" x2="{xl:.1f}" y1="{T}" y2="{B}" stroke="#000" '
                      f'stroke-opacity="0.35" stroke-width="0.8"/>'
                      f'<text x="{xl:.1f}" y="{B + 14}" text-anchor="middle" font-size="9.5" '
-                     f'fill="{ink}" {font}>Mon {d.day} {d:%b}</text>')
+                     f'fill="{ink}" {font}>{d.day} {d:%b}</text>')
         g.append(f'<line x1="{x_of(i):.1f}" x2="{x_of(i):.1f}" y1="{B}" y2="{B + 2.5}" '
                  f'stroke="{ink}" stroke-width="0.5"/>')
     # Moons: a night is centred on the midnight after its evening date.
@@ -458,8 +458,8 @@ def render_sitrep(sitrep, stops_by_cam, now_utc):
     if chart:
         out.append(f'<div class="sr-chart">{chart}'
                    f'<div class="sr-cap">The darkest stretch of each night, one line per camera, '
-                   f'lower is darker. Each camera\'s own reading is turned into mag/arcsec\u00b2, '
-                   f'so the lines share one sky scale. Mondays are ruled; dashed gold lines '
+                   f'lower is darker, Mondays ruled and dated. Each camera\'s own reading is turned into mag/arcsec\u00b2, '
+                   f'so the lines share one sky scale. Dashed gold lines '
                    f'mark full moons, dotted ones new moons. FirstScope has no mag '
                    f'calibration yet, so it is not drawn.</div></div>')
     return "".join(out)
