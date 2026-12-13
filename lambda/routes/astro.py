@@ -496,7 +496,8 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
     chart = _cams_chart(last, cams, stops_by_cam, median_by_cam or {})
     if chart:
         out.append(f'<div class="sr-chart">{chart}'
-                   f'<div class="sr-cap">The darkest stretch of each night, one line per camera, '
+                   f'<div class="sr-cap">How dark the sky typically was each night (the median over the hours when '
+                   f'the Sun is more than 12\u00b0 down; hover for the darkest 10 minutes), one line per camera, '
                    f'lower is darker, Mondays ruled and dated. The cameras are matched to the '
                    f'Astro Camera on clear moonless nights, so they should coincide near new '
                    f'moon; the Ecliptic cameras look along the Moon\'s path and rise above it '
