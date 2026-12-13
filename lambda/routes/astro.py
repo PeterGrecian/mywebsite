@@ -253,6 +253,27 @@ def moon_phases(start, end):
 
 
 SITREP_CHART_WEEKS = 12
+# Sitrep only: every camera matched to the Astro Camera on clear moonless
+# nights (Peter 12-13: the lines should coincide at new moon, and the
+# ecliptic cameras rise at full moon). Fitted 12-13 on index dark_stops,
+# astrocam >= 17.5 mag and within 9 days of new moon. Offsets are added to
+# each camera's own SKY_MAG; FirstScope has none, so it gets a matched zero.
+# v3w +0.25 (IQR 0.14-0.32, 14 nights), hq16 +1.53 (1.38-1.66, 6 nights:
+# its provisional cal looks ~1.5 mag bright), xoverpi 18.1 at 2.81 bits
+# (IQR +-0.12 mag, 8 nights). Night pages keep the cameras' own SKY_MAG.
+SITREP_MATCH = {"eclipticam-v3w": 0.25, "eclipticam-hq16": 1.53}
+SITREP_MATCHED_ZERO = {"xoverpi": (18.1, 2.81)}
+
+
+def sitrep_mag(camera, night, stops):
+    """mag/arcsec^2 on the Astro Camera's scale, or None."""
+    if not isinstance(stops, (int, float)):
+        return None
+    if camera in SITREP_MATCHED_ZERO:
+        m0, s0 = SITREP_MATCHED_ZERO[camera]
+        return m0 - MAG_PER_STOP * (stops - s0)
+    m = sky_mag(camera, night, stops)
+    return None if m is None else m + SITREP_MATCH.get(camera, 0.0)
 # matplotlib's default cycle, as on the usual night and week charts.
 SITREP_COLOURS = {"astrocam": "#1f77b4", "xoverpi": "#ff7f0e",
                   "eclipticam-v3w": "#2ca02c", "eclipticam-hq16": "#9467bd"}
@@ -346,7 +367,7 @@ def _cams_chart(last_night, cams, stops_by_cam):
         pts = []
         for i, d in enumerate(days):
             v = st.get(d.isoformat())
-            mag = sky_mag(c, d.isoformat(), v) if v is not None else None
+            mag = sitrep_mag(c, d.isoformat(), v) if v is not None else None
             pts.append(None if mag is None else (x_of(i), y_of(min(max(mag, MTOP), MBOT)), d, v, mag))
         if not any(pts):
             continue
@@ -449,7 +470,7 @@ def render_sitrep(sitrep, stops_by_cam, now_utc):
             bits = [r["sky"]] if r.get("sky") not in (None, "unknown") else []
             if stops.get(last) is not None:
                 bits.append(f"{stops[last]:.2f} bits")
-                ms = sky_mag(cid, last, stops[last])
+                ms = sitrep_mag(cid, last, stops[last])
                 if ms:
                     bits.append(f"{ms:.1f} mag/arcsec\u00b2")
             line, cls = e(", ".join(bits) or "done"), ""
@@ -470,10 +491,11 @@ def render_sitrep(sitrep, stops_by_cam, now_utc):
     if chart:
         out.append(f'<div class="sr-chart">{chart}'
                    f'<div class="sr-cap">The darkest stretch of each night, one line per camera, '
-                   f'lower is darker, Mondays ruled and dated. Each camera\'s own reading is turned into mag/arcsec\u00b2, '
-                   f'so the lines share one sky scale. Dashed gold lines '
-                   f'mark full moons, dotted ones new moons; the week either side of each full moon is shaded yellow. FirstScope has no mag '
-                   f'calibration yet, so it is not drawn.</div></div>')
+                   f'lower is darker, Mondays ruled and dated. The cameras are matched to the '
+                   f'Astro Camera on clear moonless nights, so they should coincide near new '
+                   f'moon; the Ecliptic cameras look along the Moon\'s path and rise above it '
+                   f'when the Moon is up. Dashed gold lines mark full moons, dotted ones new '
+                   f'moons; the week either side of each full moon is shaded yellow.</div></div>')
     return "".join(out)
 
 
