@@ -284,6 +284,20 @@ def _cams_chart(last_night, cams, stops_by_cam):
     y_of = lambda m: T + (m - MTOP) / (MBOT - MTOP) * (B - T)
     ink, grey, font = "#000", "#555", 'font-family="DejaVu Sans, Arial, sans-serif"'
     g = [f'<rect x="0" y="0" width="{W}" height="{H}" fill="#fff"/>']
+    # Moonlit fortnight: a week either side of each full moon, light yellow,
+    # under everything else. A night is centred on the midnight after its
+    # evening date, hence t0 is the day after the window opens.
+    t0 = datetime(start.year, start.month, start.day, tzinfo=timezone.utc) + timedelta(days=1)
+    phases = moon_phases(t0 - timedelta(days=8), t0 + timedelta(days=ndays + 8))
+    xf = lambda t: L + ((t - t0).total_seconds() / 86400 + 0.5) / ndays * (R - L)
+    for t, kind in phases:
+        if kind == "full":
+            a = max(L, xf(t - timedelta(days=7)))
+            b = min(R, xf(t + timedelta(days=7)))
+            if b > a:
+                g.append(f'<rect x="{a:.1f}" y="{T}" width="{b - a:.1f}" height="{B - T}" '
+                         f'fill="#FFF3B0" fill-opacity="0.6"><title>moonlit: a week either '
+                         f'side of the full moon</title></rect>')
     # Grid: mag every 0.5 (labels every 1.0), right axis.
     m = MTOP
     while m <= MBOT + 1e-9:
@@ -313,10 +327,8 @@ def _cams_chart(last_night, cams, stops_by_cam):
         g.append(f'<line x1="{x_of(i):.1f}" x2="{x_of(i):.1f}" y1="{B}" y2="{B + 2.5}" '
                  f'stroke="{ink}" stroke-width="0.5"/>')
     # Moons: a night is centred on the midnight after its evening date.
-    t0 = datetime(start.year, start.month, start.day, tzinfo=timezone.utc) + timedelta(days=1)
-    for t, kind in moon_phases(t0 - timedelta(days=1), t0 + timedelta(days=ndays)):
-        fi = (t - t0).total_seconds() / 86400
-        x = L + (fi + 0.5) / ndays * (R - L)
+    for t, kind in phases:
+        x = xf(t)
         if not L <= x <= R:
             continue
         dash = "4,3" if kind == "full" else "1.5,2.5"
@@ -460,7 +472,7 @@ def render_sitrep(sitrep, stops_by_cam, now_utc):
                    f'<div class="sr-cap">The darkest stretch of each night, one line per camera, '
                    f'lower is darker, Mondays ruled and dated. Each camera\'s own reading is turned into mag/arcsec\u00b2, '
                    f'so the lines share one sky scale. Dashed gold lines '
-                   f'mark full moons, dotted ones new moons. FirstScope has no mag '
+                   f'mark full moons, dotted ones new moons; the week either side of each full moon is shaded yellow. FirstScope has no mag '
                    f'calibration yet, so it is not drawn.</div></div>')
     return "".join(out)
 
