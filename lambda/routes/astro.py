@@ -186,9 +186,6 @@ _JOB_WORDS = {
     "eclipticam-ship-night": "shipping frames to the archive",
 }
 SITREP_NIGHTS = 20
-# One colour per camera, fixed so a camera keeps its colour.
-SITREP_COLOURS = {"astrocam": "#007AFF", "xoverpi": "#FF9500",
-                  "eclipticam-v3w": "#34C759", "eclipticam-hq16": "#AF52DE"}
 
 
 def _london(iso):
@@ -219,97 +216,166 @@ def sitrep_nights(now_utc, n=SITREP_NIGHTS):
     return [(last - timedelta(days=i)).isoformat() for i in range(n - 1, -1, -1)]
 
 
-def _cams_chart(nights, cams, stops_by_cam):
-    """SVG: how dark the sky was, one line per camera over the last nights.
-    Like the usual night and week charts: bits on the left, lower is darker,
-    mag/arcsec^2 on the right. Each camera's bits are first turned into
-    mag/arcsec^2 with its own calibration (SKY_MAG), then drawn on the Astro
-    Camera's bits scale, so the lines are on one sky scale and comparable.
-    A camera with no calibration (FirstScope) is left off the chart.
-    Missing nights leave gaps."""
-    ref = _sky_cal("astrocam", nights[-1])
+def moon_phases(start, end):
+    """New and full moons between two UTC datetimes: [(datetime, 'new'|'full')].
+    Meeus, Astronomical Algorithms ch. 49, main periodic terms: good to a
+    few minutes, far finer than a chart of nights needs (no ephem in Lambda)."""
+    from datetime import datetime, timezone, timedelta
+    rad = math.radians
+    out = []
+    k0 = math.floor((start.year + (start.timetuple().tm_yday - 1) / 365.25 - 2000) * 12.3685) - 1
+    for i in range(0, 8):
+        for half, kind in ((0.0, "new"), (0.5, "full")):
+            k = k0 + i + half
+            T = k / 1236.85
+            jde = (2451550.09766 + 29.530588861 * k + 0.00015437 * T * T
+                   - 0.00000015 * T ** 3)
+            E = 1 - 0.002516 * T - 0.0000074 * T * T
+            M = rad(2.5534 + 29.10535670 * k)
+            Mp = rad(201.5643 + 385.81693528 * k)
+            F = rad(160.7108 + 390.67050284 * k)
+            Om = rad(124.7746 - 1.56375588 * k)
+            c = (-0.40720 if kind == "new" else -0.40614) * math.sin(Mp) \
+                + (0.17241 if kind == "new" else 0.17302) * E * math.sin(M) \
+                + (0.01608 if kind == "new" else 0.01614) * math.sin(2 * Mp) \
+                + (0.01039 if kind == "new" else 0.01043) * math.sin(2 * F) \
+                + (0.00739 if kind == "new" else 0.00734) * E * math.sin(Mp - M) \
+                - (0.00514 if kind == "new" else 0.00515) * E * math.sin(Mp + M) \
+                + (0.00208 if kind == "new" else 0.00209) * E * E * math.sin(2 * M) \
+                - 0.00111 * math.sin(Mp - 2 * F) - 0.00057 * math.sin(Mp + 2 * F) \
+                + 0.00056 * E * math.sin(2 * Mp + M) - 0.00042 * math.sin(3 * Mp) \
+                + 0.00042 * E * math.sin(M + 2 * F) + 0.00038 * E * math.sin(M - 2 * F) \
+                - 0.00024 * E * math.sin(2 * Mp - M) - 0.00017 * math.sin(Om)
+            t = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(days=jde + c - 2440587.5)
+            if start <= t < end:
+                out.append((t, kind))
+    return sorted(out)
+
+
+SITREP_CHART_WEEKS = 6
+# matplotlib's default cycle, as on the usual night and week charts.
+SITREP_COLOURS = {"astrocam": "#1f77b4", "xoverpi": "#ff7f0e",
+                  "eclipticam-v3w": "#2ca02c", "eclipticam-hq16": "#9467bd"}
+
+
+def _cams_chart(last_night, cams, stops_by_cam):
+    """SVG in the style of the 'How dark the sky was overnight' chart (white,
+    framed, light grid): the darkest stretch of each night, one line per
+    camera, over SITREP_CHART_WEEKS weeks starting on a Monday, with the
+    Mondays ruled and full and new moons marked.
+
+    mag/arcsec^2 (Gaia G) on the right, 12 at the top to 20.5 at the bottom,
+    so lower is darker as on the usual charts; the Astro Camera's bits on
+    the left. Each camera's own stops go to mag through its SKY_MAG
+    calibration, so every line is on the same sky scale. A camera with no
+    calibration (FirstScope) is not drawn."""
+    from datetime import date, datetime, timedelta, timezone
+    ref = _sky_cal("astrocam", last_night)
     if not ref:
         return ""
-    to_ref = lambda m: ref[2] + (ref[1] - m) / MAG_PER_STOP
-    eq = {}
+    last = date.fromisoformat(last_night)
+    start = last - timedelta(days=last.weekday() + 7 * (SITREP_CHART_WEEKS - 1))
+    ndays = 7 * SITREP_CHART_WEEKS
+    days = [start + timedelta(days=i) for i in range(ndays)]
+    W, H = 520, 360
+    L, R, T, B = 44, 470, 30, 300
+    MTOP, MBOT = 12.0, 20.5
+    x_of = lambda i: L + (i + 0.5) / ndays * (R - L)
+    y_of = lambda m: T + (m - MTOP) / (MBOT - MTOP) * (B - T)
+    ink, grey, font = "#000", "#555", 'font-family="DejaVu Sans, Arial, sans-serif"'
+    g = [f'<rect x="0" y="0" width="{W}" height="{H}" fill="#fff"/>']
+    # Grid: mag every 0.5 (labels every 1.0), right axis.
+    m = MTOP
+    while m <= MBOT + 1e-9:
+        y = y_of(m)
+        g.append(f'<line x1="{L}" x2="{R}" y1="{y:.1f}" y2="{y:.1f}" stroke="#000" '
+                 f'stroke-opacity="0.12" stroke-dasharray="1,2" stroke-width="0.7"/>')
+        g.append(f'<line x1="{R}" x2="{R + 3}" y1="{y:.1f}" y2="{y:.1f}" stroke="{ink}" stroke-width="0.7"/>'
+                 f'<text x="{R + 5}" y="{y + 3.5:.1f}" font-size="9.5" fill="{ink}" {font}>{m:.1f}</text>')
+        m += 0.5
+    # Left axis: the Astro Camera's bits for the same sky, every 2 bits.
+    s_of = lambda mag: ref[2] + (ref[1] - mag) / MAG_PER_STOP
+    m_of = lambda st: ref[1] - MAG_PER_STOP * (st - ref[2])
+    bt = math.ceil(s_of(MBOT))
+    while m_of(bt) >= MTOP - 1e-9:
+        y = y_of(m_of(bt))
+        g.append(f'<line x1="{L - 3}" x2="{L}" y1="{y:.1f}" y2="{y:.1f}" stroke="{ink}" stroke-width="0.7"/>'
+                 f'<text x="{L - 5}" y="{y + 3.5:.1f}" text-anchor="end" font-size="9.5" fill="{ink}" {font}>{bt}</text>')
+        bt += 1
+    # Mondays ruled and labelled; a small tick per night.
+    for i, d in enumerate(days):
+        xl = L + i / ndays * (R - L)
+        if d.weekday() == 0:
+            g.append(f'<line x1="{xl:.1f}" x2="{xl:.1f}" y1="{T}" y2="{B}" stroke="#000" '
+                     f'stroke-opacity="0.35" stroke-width="0.8"/>'
+                     f'<text x="{xl:.1f}" y="{B + 14}" text-anchor="middle" font-size="9.5" '
+                     f'fill="{ink}" {font}>Mon {d.day} {d:%b}</text>')
+        g.append(f'<line x1="{x_of(i):.1f}" x2="{x_of(i):.1f}" y1="{B}" y2="{B + 2.5}" '
+                 f'stroke="{ink}" stroke-width="0.5"/>')
+    # Moons: a night is centred on the midnight after its evening date.
+    t0 = datetime(start.year, start.month, start.day, tzinfo=timezone.utc) + timedelta(days=1)
+    for t, kind in moon_phases(t0 - timedelta(days=1), t0 + timedelta(days=ndays)):
+        fi = (t - t0).total_seconds() / 86400
+        x = L + (fi + 0.5) / ndays * (R - L)
+        if not L <= x <= R:
+            continue
+        dash = "4,3" if kind == "full" else "1.5,2.5"
+        g.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{T}" y2="{B}" stroke="#B8860B" '
+                 f'stroke-width="1.1" stroke-dasharray="{dash}"><title>{kind} moon '
+                 f'{_london(t.isoformat()):%a %d %b %H:%M}</title></line>'
+                 f'<text x="{x:.1f}" y="{T - 4}" text-anchor="middle" font-size="9" fill="#B8860B" {font}>'
+                 f'{"full" if kind == "full" else "new"}</text>')
+    # One line per calibrated camera; gaps where a night is missing.
+    drawn = []
     for c in cams:
-        for d, v in stops_by_cam.get(c, {}).items():
-            m = sky_mag(c, d, v)
-            if m is not None:
-                eq.setdefault(c, {})[d] = to_ref(m)
-    cams = [c for c in cams if eq.get(c)]
-    raw_by_cam, stops_by_cam = stops_by_cam, eq
-    W, H = 340, 190
-    L, R, T, B = 34, 306, 8, 160
-    n = len(nights)
-    xs = [L + i * (R - L) / (n - 1) for i in range(n)]
-    vals = [v for c in cams for d in nights
-            for v in [stops_by_cam.get(c, {}).get(d)] if v is not None]
-    if not vals:
-        return ""
-    lo = math.floor(min(vals) * 2) / 2
-    hi = math.ceil(max(vals) * 2) / 2
-    if hi - lo < 1:
-        hi = lo + 1
-    y_of = lambda v: B - (v - lo) / (hi - lo) * (B - T)
-    step = 0.5 if hi - lo <= 3 else 1.0
-    g = []
-    # Left axis: bits (Astro Camera scale), with grid.
-    t = lo
-    while t <= hi + 1e-9:
-        y = y_of(t)
-        g.append(f'<line x1="{L}" x2="{R}" y1="{y:.1f}" y2="{y:.1f}" stroke="var(--divider)" stroke-width="0.6"/>'
-                 f'<text x="{L - 4}" y="{y + 3:.1f}" text-anchor="end" font-size="8" '
-                 f'fill="var(--text-secondary)">{t:.1f}</text>')
-        t += step
-    # Right axis: mag/arcsec^2 on the Astro Camera's current calibration.
-    cal = ref
-    if cal:
-        m_of = lambda v: cal[1] - MAG_PER_STOP * (v - cal[2])
-        to_s = lambda m: cal[2] + (cal[1] - m) / MAG_PER_STOP
-        mstep = 0.5 if hi - lo <= 3 else 1.0
-        m = math.ceil(m_of(hi) / mstep) * mstep
-        while m <= m_of(lo) + 1e-9:
-            y = y_of(to_s(m))
-            g.append(f'<text x="{R + 4}" y="{y + 3:.1f}" font-size="8" '
-                     f'fill="var(--text-secondary)">{m:.1f}</text>')
-            m += mstep
-    g.append(f'<text transform="translate(9,{(T + B) / 2:.0f}) rotate(-90)" text-anchor="middle" '
-             f'font-size="8" fill="var(--text-secondary)">sky brightness, bits (Astro Camera)</text>')
-    if cal:
-        g.append(f'<text transform="translate({W - 6},{(T + B) / 2:.0f}) rotate(90)" text-anchor="middle" '
-                 f'font-size="8" fill="var(--text-secondary)">mag/arcsec\u00b2 (Gaia G)</text>')
-    # Date ticks: every 4th night, counted back from the newest.
-    from datetime import date
-    for i in range(n - 1, -1, -4):
-        d = date.fromisoformat(nights[i])
-        g.append(f'<line x1="{xs[i]:.1f}" x2="{xs[i]:.1f}" y1="{B}" y2="{B + 3}" stroke="var(--text-secondary)" stroke-width="0.6"/>'
-                 f'<text x="{xs[i]:.1f}" y="{B + 13}" text-anchor="middle" font-size="8" '
-                 f'fill="var(--text-secondary)">{d.day} {d:%b}</text>')
-    g.append(f'<text x="{(L + R) / 2:.0f}" y="{H - 4}" text-anchor="middle" font-size="8" '
-             f'fill="var(--text-secondary)">night of (evening date)</text>')
-    for c in cams:
-        col = SITREP_COLOURS.get(c, "var(--text)")
-        st = stops_by_cam.get(c, {})
+        col = SITREP_COLOURS.get(c, "#333")
         name = SITREP_CAMS[c][0]
+        st = stops_by_cam.get(c, {})
+        pts = []
+        for i, d in enumerate(days):
+            v = st.get(d.isoformat())
+            mag = sky_mag(c, d.isoformat(), v) if v is not None else None
+            pts.append(None if mag is None else (x_of(i), y_of(min(max(mag, MTOP), MBOT)), d, v, mag))
+        if not any(pts):
+            continue
+        drawn.append((name, col))
         seg = []
-        for x, d in zip(xs + [None], nights + [None]):
-            v = st.get(d) if d else None
-            if v is None:
+        for p in pts + [None]:
+            if p is None:
                 if len(seg) > 1:
-                    g.append(f'<polyline points="{" ".join(f"{a:.1f},{b:.1f}" for a, b in seg)}" '
-                             f'fill="none" stroke="{col}" stroke-width="1.6" stroke-linejoin="round">'
-                             f'<title>{html.escape(name)}</title></polyline>')
+                    g.append(f'<polyline points="{" ".join(f"{a[0]:.1f},{a[1]:.1f}" for a in seg)}" '
+                             f'fill="none" stroke="{col}" stroke-width="1.4" stroke-linejoin="round"/>')
                 seg = []
-                continue
-            y = y_of(v)
-            seg.append((x, y))
-            raw = raw_by_cam[c][d]
-            tip = f"{name}, {_sr_day(d)}: {sky_mag(c, d, raw):.2f} mag/arcsec\u00b2 ({raw:.2f} bits on its own scale)"
-            g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{col}">'
-                     f'<title>{html.escape(tip)}</title></circle>')
-    return (f'<svg class="spark" viewBox="0 0 {W} {H}" role="img" '
-            f'aria-label="How dark the sky was, the last {n} nights, one line per camera">{"".join(g)}</svg>')
+            else:
+                seg.append(p)
+        for p in pts:
+            if p:
+                x, y, d, v, mag = p
+                tip = f"{name}, {_sr_day(d.isoformat())}: {mag:.2f} mag/arcsec² ({v:.2f} bits on its own scale)"
+                g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{col}">'
+                         f'<title>{html.escape(tip)}</title></circle>')
+    # Frame, titles, axis labels, legend.
+    g.append(f'<rect x="{L}" y="{T}" width="{R - L}" height="{B - T}" fill="none" stroke="{ink}" stroke-width="0.9"/>')
+    g.append(f'<text x="{(L + R) / 2}" y="13" text-anchor="middle" font-size="11.5" fill="{ink}" {font}>'
+             f'How dark the sky was, the last {SITREP_CHART_WEEKS} weeks</text>')
+    g.append(f'<text transform="translate(12,{(T + B) / 2}) rotate(-90)" text-anchor="middle" '
+             f'font-size="9.5" fill="{ink}" {font}>sky brightness, bits (Astro Camera)</text>')
+    g.append(f'<text transform="translate({W - 6},{(T + B) / 2}) rotate(90)" text-anchor="middle" '
+             f'font-size="9.5" fill="{ink}" {font}>mag/arcsec² (Gaia G, approx.)</text>')
+    g.append(f'<text x="{(L + R) / 2}" y="{B + 30}" text-anchor="middle" font-size="9.5" fill="{ink}" {font}>'
+             f'night (the evening it began)</text>')
+    if drawn:
+        lw = 150
+        lh = 8 + 14 * len(drawn)
+        lx, ly = L + 8, T + 8
+        g.append(f'<rect x="{lx}" y="{ly}" width="{lw}" height="{lh}" fill="#fff" fill-opacity="0.85" '
+                 f'stroke="#ccc" stroke-width="0.8" rx="3"/>')
+        for j, (name, col) in enumerate(drawn):
+            yy = ly + 12 + 14 * j
+            g.append(f'<line x1="{lx + 6}" x2="{lx + 24}" y1="{yy - 3}" y2="{yy - 3}" stroke="{col}" stroke-width="1.6"/>'
+                     f'<text x="{lx + 30}" y="{yy}" font-size="9.5" fill="{ink}" {font}>{html.escape(name)}</text>')
+    return (f'<svg class="sr-svg" viewBox="0 0 {W} {H}" role="img" aria-label="How dark the sky '
+            f'was, the last {SITREP_CHART_WEEKS} weeks, one line per camera">{"".join(g)}</svg>')
 
 
 def render_sitrep(sitrep, stops_by_cam, now_utc):
@@ -388,14 +454,14 @@ def render_sitrep(sitrep, stops_by_cam, now_utc):
                          f'<span class="sr-last{cls}">{line}</span></a>')
     out.append(f'<p class="sr-head" style="margin-top:0.6rem">Last night ({_sr_day(last)}):</p>')
     out.append(f'<div class="sr-rows">{"".join(rows_html)}</div>')
-    chart = _cams_chart(nights, cams, stops_by_cam)
+    chart = _cams_chart(last, cams, stops_by_cam)
     if chart:
-        out.append(f'<div class="sr-chart"><div class="sr-ctitle">How dark the sky was, '
-                   f'the last {len(nights)} nights</div>{chart}'
-                   f'<div class="sr-cap">Each night\'s darkest stretch, one line per camera, '
-                   f'all on one sky scale: each camera\'s own reading is turned into '
-                   f'mag/arcsec\u00b2 and drawn on the Astro Camera\'s bits. Lower is darker. '
-                   f'FirstScope has no mag calibration yet, so it is not drawn.</div></div>')
+        out.append(f'<div class="sr-chart">{chart}'
+                   f'<div class="sr-cap">The darkest stretch of each night, one line per camera, '
+                   f'lower is darker. Each camera\'s own reading is turned into mag/arcsec\u00b2, '
+                   f'so the lines share one sky scale. Mondays are ruled; dashed gold lines '
+                   f'mark full moons, dotted ones new moons. FirstScope has no mag '
+                   f'calibration yet, so it is not drawn.</div></div>')
     return "".join(out)
 
 
@@ -445,8 +511,8 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     .sr-name {{ font-weight: 600; color: var(--accent); }}
     .sr-row .sr-last {{ margin: 0 0 0 auto; text-align: right; color: var(--text-secondary); }}
     .sr-row .sr-bad {{ color: var(--error); }}
-    .sr-chart {{ background: var(--card-bg); border-radius: 12px; padding: 0.7rem 0.6rem 0.5rem; margin-bottom: 1.5rem; }}
-    .sr-ctitle {{ font-weight: 600; font-size: 0.9rem; text-align: center; margin-bottom: 0.3rem; }}
+    .sr-chart {{ margin-bottom: 1.5rem; }}
+    .sr-svg {{ display: block; width: 100%; height: auto; border-radius: 12px; }}
     .sr-cap {{ color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin-top: 0.3rem; }}
     .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
     .spark {{ display: block; width: 100%; height: auto; }}
