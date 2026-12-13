@@ -264,7 +264,7 @@ def _cams_chart(last_night, cams, stops_by_cam):
     camera, over SITREP_CHART_WEEKS weeks starting on a Monday, with the
     Mondays ruled and full and new moons marked.
 
-    mag/arcsec^2 (Gaia G) on the right, 12 at the top to 20.5 at the bottom,
+    mag/arcsec^2 (Gaia G) on the right, 14 at the top to 18.6 at the bottom,
     so lower is darker as on the usual charts; the Astro Camera's bits on
     the left. Each camera's own stops go to mag through its SKY_MAG
     calibration, so every line is on the same sky scale. A camera with no
@@ -279,7 +279,7 @@ def _cams_chart(last_night, cams, stops_by_cam):
     days = [start + timedelta(days=i) for i in range(ndays)]
     W, H = 520, 360
     L, R, T, B = 44, 470, 30, 300
-    MTOP, MBOT = 14.0, 20.5
+    MTOP, MBOT = 14.0, 18.6
     x_of = lambda i: L + (i + 0.5) / ndays * (R - L)
     y_of = lambda m: T + (m - MTOP) / (MBOT - MTOP) * (B - T)
     ink, grey, font = "#000", "#555", 'font-family="DejaVu Sans, Arial, sans-serif"'
