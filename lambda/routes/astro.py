@@ -380,19 +380,23 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
             if p is None:
                 if len(seg) > 1:
                     g.append(f'<polyline points="{" ".join(f"{a[0]:.1f},{a[1]:.1f}" for a in seg)}" '
-                             f'fill="none" stroke="{col}" stroke-width="1.4" stroke-linejoin="round"/>')
+                             f'fill="none" stroke="{col}" stroke-width="1" stroke-linejoin="round"/>')
                 seg = []
             else:
                 seg.append(p)
-        for p in pts:
+        # Thin lines and no markers, like the overnight chart. Each night
+        # keeps an invisible hover target; a night with no neighbour on
+        # either side gets a small dot, or it would not show at all.
+        for j, p in enumerate(pts):
             if p:
                 x, y, d, v, mag = p
+                lone = not (j > 0 and pts[j - 1]) and not (j + 1 < len(pts) and pts[j + 1])
                 dk = sitrep_mag(c, d.isoformat(), st.get(d.isoformat()))
                 tip = (f"{name}, {_sr_day(d.isoformat())}: "
                        + (f"typical {mag:.2f}, darkest {dk:.2f} mag/arcsec²" if use_med and dk
                           else f"{mag:.2f} mag/arcsec² ({v:.2f} bits on its own scale)"))
-                g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{col}">'
-                         f'<title>{html.escape(tip)}</title></circle>')
+                g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{1.6 if lone else 4}" fill="{col}" '
+                         f'fill-opacity="{1 if lone else 0}"><title>{html.escape(tip)}</title></circle>')
     # Frame, titles, axis labels, legend.
     g.append(f'<rect x="{L}" y="{T}" width="{R - L}" height="{B - T}" fill="none" stroke="{ink}" stroke-width="0.9"/>')
     g.append(f'<text x="{(L + R) / 2}" y="13" text-anchor="middle" font-size="11.5" fill="{ink}" {font}>'
