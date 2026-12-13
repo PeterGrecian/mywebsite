@@ -4671,6 +4671,10 @@ def _route_x55(rq):
                 obj = s3.get_object(Bucket=ASTRO_BUCKET,
                                     Key=manifest_key)
                 manifest = _json.loads(obj['Body'].read())
+                # Nights that were not sky (astrocam indoors drying out,
+                # 12-03..08) stay on S3 but leave the calendar and lists.
+                manifest['nights'] = [e for e in manifest.get('nights', [])
+                                      if not e.get('not_sky')]
             except Exception:
                 manifest = None
 
