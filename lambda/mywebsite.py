@@ -4077,9 +4077,12 @@ def _route_astro(rq):
     stops_by_cam = {}
     for cam, key in SITREP_INDEX.items():
         idx = got.get(key) or {}
-        stops_by_cam[cam] = {n['night']: n['stops'] for n in idx.get('nights', [])
+        # dark_stops is on the charts' basis (above the black level, as
+        # SKY_MAG is); 'stops' subtracts the pedestal and reads brighter.
+        # No fallback: the old figure would put the lines in the wrong place.
+        stops_by_cam[cam] = {n['night']: n['dark_stops'] for n in idx.get('nights', [])
                              if n.get('night') and not n.get('excluded')
-                             and isinstance(n.get('stops'), (int, float))}
+                             and isinstance(n.get('dark_stops'), (int, float))}
     try:
         sitrep_html = render_sitrep(got.get('state/pipeline/sitrep.json'), stops_by_cam,
                                     datetime.now(timezone.utc))
