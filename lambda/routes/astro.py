@@ -305,7 +305,7 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
     y_of = lambda m: T + (m - MTOP) / (MBOT - MTOP) * (B - T)
     ink, grey, font = "#000", "#555", 'font-family="DejaVu Sans, Arial, sans-serif"'
     g = [f'<rect x="0" y="0" width="{W}" height="{H}" fill="#fff"/>']
-    # Moonlit fortnight: a week either side of each full moon, light yellow,
+    # Moonlit fortnight: a week either side of each full moon, light grey,
     # under everything else. A night is centred on the midnight after its
     # evening date, hence t0 is the day after the window opens.
     t0 = datetime(start.year, start.month, start.day, tzinfo=timezone.utc) + timedelta(days=1)
@@ -317,7 +317,7 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
             b = min(R, xf(t + timedelta(days=7)))
             if b > a:
                 g.append(f'<rect x="{a:.1f}" y="{T}" width="{b - a:.1f}" height="{B - T}" '
-                         f'fill="#FFF3B0" fill-opacity="0.6"><title>moonlit: a week either '
+                         f'fill="#000" fill-opacity="0.07"><title>moonlit: a week either '
                          f'side of the full moon</title></rect>')
     # Grid: mag every 0.5 (labels every 1.0), right axis.
     m = MTOP
@@ -378,25 +378,20 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
         seg = []
         for p in pts + [None]:
             if p is None:
-                if len(seg) > 1:
-                    g.append(f'<polyline points="{" ".join(f"{a[0]:.1f},{a[1]:.1f}" for a in seg)}" '
-                             f'fill="none" stroke="{col}" stroke-width="1" stroke-linejoin="round"/>')
+                pass  # markers only (Peter 12-13): no joining lines
                 seg = []
             else:
                 seg.append(p)
-        # Thin lines and no markers, like the overnight chart. Each night
-        # keeps an invisible hover target; a night with no neighbour on
-        # either side gets a small dot, or it would not show at all.
+        # One marker per night, no lines (Peter 12-13).
         for j, p in enumerate(pts):
             if p:
                 x, y, d, v, mag = p
-                lone = not (j > 0 and pts[j - 1]) and not (j + 1 < len(pts) and pts[j + 1])
                 dk = sitrep_mag(c, d.isoformat(), st.get(d.isoformat()))
                 tip = (f"{name}, {_sr_day(d.isoformat())}: "
                        + (f"typical {mag:.2f}, darkest {dk:.2f} mag/arcsec²" if use_med and dk
                           else f"{mag:.2f} mag/arcsec² ({v:.2f} bits on its own scale)"))
-                g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{1.6 if lone else 4}" fill="{col}" '
-                         f'fill-opacity="{1 if lone else 0}"><title>{html.escape(tip)}</title></circle>')
+                g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.6" fill="{col}">'
+                         f'<title>{html.escape(tip)}</title></circle>')
     # Frame, titles, axis labels, legend.
     g.append(f'<rect x="{L}" y="{T}" width="{R - L}" height="{B - T}" fill="none" stroke="{ink}" stroke-width="0.9"/>')
     g.append(f'<text x="{(L + R) / 2}" y="13" text-anchor="middle" font-size="11.5" fill="{ink}" {font}>'
@@ -415,7 +410,7 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
                  f'stroke="#ccc" stroke-width="0.8" rx="3"/>')
         for j, (name, col) in enumerate(drawn):
             yy = ly + 12 + 14 * j
-            g.append(f'<line x1="{lx + 6}" x2="{lx + 24}" y1="{yy - 3}" y2="{yy - 3}" stroke="{col}" stroke-width="1.6"/>'
+            g.append(f'<circle cx="{lx + 15}" cy="{yy - 3}" r="3" fill="{col}"/>'
                      f'<text x="{lx + 30}" y="{yy}" font-size="9.5" fill="{ink}" {font}>{html.escape(name)}</text>')
     return (f'<svg class="sr-svg" viewBox="0 0 {W} {H}" role="img" aria-label="How dark the sky '
             f'was, the last {SITREP_CHART_WEEKS} weeks, one line per camera">{"".join(g)}</svg>')
@@ -506,7 +501,7 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
                    f'Astro Camera on clear moonless nights, so they should coincide near new '
                    f'moon; the Ecliptic cameras look along the Moon\'s path and rise above it '
                    f'when the Moon is up. Dashed gold lines mark full moons, dotted ones new '
-                   f'moons; the week either side of each full moon is shaded yellow.</div></div>')
+                   f'moons; the week either side of each full moon is shaded grey.</div></div>')
     return "".join(out)
 
 
