@@ -279,7 +279,7 @@ SITREP_COLOURS = {"astrocam": "#1f77b4", "xoverpi": "#ff7f0e",
                   "eclipticam-v3w": "#2ca02c", "eclipticam-hq16": "#9467bd"}
 
 
-def _cams_chart(last_night, cams, stops_by_cam):
+def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
     """SVG in the style of the 'How dark the sky was overnight' chart (white,
     framed, light grid): the darkest stretch of each night, one line per
     camera, over SITREP_CHART_WEEKS weeks starting on a Monday, with the
@@ -364,10 +364,13 @@ def _cams_chart(last_night, cams, stops_by_cam):
         col = SITREP_COLOURS.get(c, "#333")
         name = SITREP_CAMS[c][0]
         st = stops_by_cam.get(c, {})
+        med = (median_by_cam or {}).get(c, {})
+        use_med = any((median_by_cam or {}).values())
         pts = []
         for i, d in enumerate(days):
-            v = st.get(d.isoformat())
-            mag = sitrep_mag(c, d.isoformat(), v) if v is not None else None
+            key = d.isoformat()
+            v = med.get(key) if use_med else st.get(key)
+            mag = sitrep_mag(c, key, v) if v is not None else None
             pts.append(None if mag is None else (x_of(i), y_of(min(max(mag, MTOP), MBOT)), d, v, mag))
         if not any(pts):
             continue
@@ -384,7 +387,10 @@ def _cams_chart(last_night, cams, stops_by_cam):
         for p in pts:
             if p:
                 x, y, d, v, mag = p
-                tip = f"{name}, {_sr_day(d.isoformat())}: {mag:.2f} mag/arcsec² ({v:.2f} bits on its own scale)"
+                dk = sitrep_mag(c, d.isoformat(), st.get(d.isoformat()))
+                tip = (f"{name}, {_sr_day(d.isoformat())}: "
+                       + (f"typical {mag:.2f}, darkest {dk:.2f} mag/arcsec²" if use_med and dk
+                          else f"{mag:.2f} mag/arcsec² ({v:.2f} bits on its own scale)"))
                 g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{col}">'
                          f'<title>{html.escape(tip)}</title></circle>')
     # Frame, titles, axis labels, legend.
@@ -411,7 +417,7 @@ def _cams_chart(last_night, cams, stops_by_cam):
             f'was, the last {SITREP_CHART_WEEKS} weeks, one line per camera">{"".join(g)}</svg>')
 
 
-def render_sitrep(sitrep, stops_by_cam, now_utc):
+def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
     """The /astro sitrep: what ran, what is running, last night per camera.
     Everything comes from sitrep.json (astro-pipeline) and the cameras'
     index.json stops; nothing here is typed in, so it cannot go stale
@@ -487,7 +493,7 @@ def render_sitrep(sitrep, stops_by_cam, now_utc):
                          f'<span class="sr-last{cls}">{line}</span></a>')
     out.append(f'<p class="sr-head" style="margin-top:0.6rem">Last night ({_sr_day(last)}):</p>')
     out.append(f'<div class="sr-rows">{"".join(rows_html)}</div>')
-    chart = _cams_chart(last, cams, stops_by_cam)
+    chart = _cams_chart(last, cams, stops_by_cam, median_by_cam or {})
     if chart:
         out.append(f'<div class="sr-chart">{chart}'
                    f'<div class="sr-cap">The darkest stretch of each night, one line per camera, '

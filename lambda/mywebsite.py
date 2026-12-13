@@ -4074,7 +4074,7 @@ def _route_astro(rq):
     keys = ['state/pipeline/sitrep.json'] + list(SITREP_INDEX.values())
     with ThreadPoolExecutor(max_workers=len(keys)) as pool:
         got = dict(zip(keys, pool.map(_get_json, keys)))
-    stops_by_cam = {}
+    stops_by_cam, median_by_cam = {}, {}
     for cam, key in SITREP_INDEX.items():
         idx = got.get(key) or {}
         # dark_stops is on the charts' basis (above the black level, as
@@ -4083,9 +4083,14 @@ def _route_astro(rq):
         stops_by_cam[cam] = {n['night']: n['dark_stops'] for n in idx.get('nights', [])
                              if n.get('night') and not n.get('excluded')
                              and isinstance(n.get('dark_stops'), (int, float))}
+        # The long chart's line: the median over the dark hours, which shows
+        # cloud; the darkest 10 minutes (dark_stops) barely does (Peter 12-13).
+        median_by_cam[cam] = {n['night']: n['dark_median_stops'] for n in idx.get('nights', [])
+                              if n.get('night') and not n.get('excluded')
+                              and isinstance(n.get('dark_median_stops'), (int, float))}
     try:
         sitrep_html = render_sitrep(got.get('state/pipeline/sitrep.json'), stops_by_cam,
-                                    datetime.now(timezone.utc))
+                                    datetime.now(timezone.utc), median_by_cam=median_by_cam)
     except Exception as e:
         print(f"astro sitrep render failed: {e}")
         sitrep_html = ''
