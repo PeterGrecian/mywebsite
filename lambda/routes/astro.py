@@ -262,7 +262,7 @@ SITREP_CHART_WEEKS = 12
 # its provisional cal looks ~1.5 mag bright), xoverpi 18.1 at 2.81 bits
 # (IQR +-0.12 mag, 8 nights). Night pages keep the cameras' own SKY_MAG.
 SITREP_MATCH = {"eclipticam-v3w": 0.25, "eclipticam-hq16": 1.53}
-SITREP_MATCHED_ZERO = {"xoverpi": (18.1, 2.81)}
+SITREP_MATCHED_ZERO = {}  # xoverpi now has SKY_MAG (same 18.1 at 2.81)
 
 
 def sitrep_mag(camera, night, stops):
@@ -834,6 +834,10 @@ SKY_MAG = {
     "eclipticam-v3w": _ECLIPTICAM_V3W_MAG,
     "eclipticam-hq16": [("2026-10-14", 17.8, 5.49, True)],
     "canon": [("2026-08-10", 18.1, 8.80, True)],
+    # Provisional, matched to astrocam on clear moonless nights, not star-based
+    # (astro xoverpi/camera.json sky_mag_notes, 2026-12-13).
+    "xoverpi": [("2026-10-30", 18.1, 2.81, True)],
+    "firstscope": [("2026-10-30", 18.1, 2.81, True)],
 }
 MAG_PER_STOP = 0.753
 
