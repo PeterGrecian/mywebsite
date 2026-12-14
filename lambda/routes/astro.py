@@ -274,6 +274,25 @@ def sitrep_mag(camera, night, stops):
         return m0 - MAG_PER_STOP * (stops - s0)
     m = sky_mag(camera, night, stops)
     return None if m is None else m + SITREP_MATCH.get(camera, 0.0)
+# Sitrep long charts only (Peter 12-14): nights on the same sensor before its
+# first SKY_MAG entry, put on the scale by carrying a calibration backwards,
+# and drawn hollow as estimates. astrocam: imx708 from 07-29, no glass until
+# 08-20, so the no-glass 4.27 (astro-science's inference, camera.json). v3w:
+# imx708 from 06-25, its 10-07 cal carried back across the pointing epochs.
+# Before these dates the sensor was different (imx219, OV5647 v1): not drawn.
+SITREP_BACKFILL = {"astrocam": ("2026-07-29", 18.1, 4.27),
+                   "eclipticam-v3w": ("2026-06-25", 17.8, 3.12)}
+
+
+def sitrep_mag_est(camera, night, stops):
+    """sitrep_mag, else a backfilled estimate: (mag, estimated) or (None, False)."""
+    m = sitrep_mag(camera, night, stops)
+    if m is not None or not isinstance(stops, (int, float)):
+        return m, False
+    bf = SITREP_BACKFILL.get(camera)
+    if not bf or night < bf[0]:
+        return None, False
+    return bf[1] - MAG_PER_STOP * (stops - bf[2]) + SITREP_MATCH.get(camera, 0.0), True
 # matplotlib's default cycle, as on the usual night and week charts.
 SITREP_COLOURS = {"astrocam": "#1f77b4", "xoverpi": "#ff7f0e",
                   "eclipticam-v3w": "#2ca02c", "eclipticam-hq16": "#9467bd"}
@@ -365,7 +384,7 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None, weeks_back=0
                  f'<text x="{x:.1f}" y="{T - 4}" text-anchor="middle" font-size="9" fill="#B8860B" {font}>'
                  f'{"full" if kind == "full" else "new"}</text>')
     # One line per calibrated camera; gaps where a night is missing.
-    drawn = []
+    drawn, any_est = [], False
     for c in cams:
         col = SITREP_COLOURS.get(c, "#333")
         name = SITREP_CAMS[c][0]
@@ -376,8 +395,8 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None, weeks_back=0
         for i, d in enumerate(days):
             key = d.isoformat()
             v = med.get(key) if use_med else st.get(key)
-            mag = sitrep_mag(c, key, v) if v is not None else None
-            pts.append(None if mag is None else (x_of(i), y_of(min(max(mag, MTOP), MBOT)), d, v, mag))
+            mag, est = sitrep_mag_est(c, key, v) if v is not None else (None, False)
+            pts.append(None if mag is None else (x_of(i), y_of(min(max(mag, MTOP), MBOT)), d, v, mag, est))
         if not any(pts):
             continue
         drawn.append((name, col))
@@ -391,12 +410,16 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None, weeks_back=0
         # One marker per night, no lines (Peter 12-13).
         for j, p in enumerate(pts):
             if p:
-                x, y, d, v, mag = p
-                dk = sitrep_mag(c, d.isoformat(), st.get(d.isoformat()))
+                x, y, d, v, mag, est = p
+                dk, _ = sitrep_mag_est(c, d.isoformat(), st.get(d.isoformat()))
                 tip = (f"{name}, {_sr_day(d.isoformat())}: "
                        + (f"typical {mag:.2f}, darkest {dk:.2f} mag/arcsec²" if use_med and dk
-                          else f"{mag:.2f} mag/arcsec² ({v:.2f} bits on its own scale)"))
-                g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.6" fill="{col}">'
+                          else f"{mag:.2f} mag/arcsec² ({v:.2f} bits on its own scale)")
+                       + (" (estimated: before this camera was calibrated)" if est else ""))
+                paint = (f'fill="#fff" stroke="{col}" stroke-width="1.1" r="2.3"' if est
+                         else f'fill="{col}" r="2.6"')
+                any_est = any_est or est
+                g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" {paint}>'
                          f'<title>{html.escape(tip)}</title></circle>')
     # Frame, titles, axis labels, legend.
     title = (f"How dark the sky was, the last {SITREP_CHART_WEEKS} weeks" if not weeks_back
@@ -412,7 +435,7 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None, weeks_back=0
              f'night (the evening it began)</text>')
     if drawn:
         lw = 150
-        lh = 8 + 14 * len(drawn)
+        lh = 8 + 14 * (len(drawn) + any_est)
         lx, ly = L + 8, T + 8
         g.append(f'<rect x="{lx}" y="{ly}" width="{lw}" height="{lh}" fill="#fff" fill-opacity="0.85" '
                  f'stroke="#ccc" stroke-width="0.8" rx="3"/>')
@@ -420,6 +443,10 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None, weeks_back=0
             yy = ly + 12 + 14 * j
             g.append(f'<circle cx="{lx + 15}" cy="{yy - 3}" r="3" fill="{col}"/>'
                      f'<text x="{lx + 30}" y="{yy}" font-size="9.5" fill="{ink}" {font}>{html.escape(name)}</text>')
+        if any_est:
+            yy = ly + 12 + 14 * len(drawn)
+            g.append(f'<circle cx="{lx + 15}" cy="{yy - 3}" r="2.6" fill="#fff" stroke="{grey}" stroke-width="1.1"/>'
+                     f'<text x="{lx + 30}" y="{yy}" font-size="9.5" fill="{ink}" {font}>estimated (uncalibrated)</text>')
     return (f'<svg class="sr-svg" viewBox="0 0 {W} {H}" role="img" aria-label="{html.escape(title)}, '
             f'one marker per night per camera">{"".join(g)}</svg>')
 
@@ -513,7 +540,9 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
                    f'Astro Camera on clear moonless nights, so they should coincide near new '
                    f'moon; the Ecliptic cameras look along the Moon\'s path and rise above it '
                    f'when the Moon is up. Dashed gold lines mark full moons, dotted ones new '
-                   f'moons; the week either side of each full moon is shaded grey.</div></div>')
+                   f'moons; the week either side of each full moon is shaded grey. Hollow markers are '
+                   f'estimates from before a camera was calibrated: the same sensor, with its first '
+                   f'calibration carried back.</div></div>')
     return "".join(out)
 
 
