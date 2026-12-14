@@ -279,7 +279,7 @@ SITREP_COLOURS = {"astrocam": "#1f77b4", "xoverpi": "#ff7f0e",
                   "eclipticam-v3w": "#2ca02c", "eclipticam-hq16": "#9467bd"}
 
 
-def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
+def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None, weeks_back=0):
     """SVG in the style of the 'How dark the sky was overnight' chart (white,
     framed, light grid): the darkest stretch of each night, one line per
     camera, over SITREP_CHART_WEEKS weeks starting on a Monday, with the
@@ -289,13 +289,19 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
     so lower is darker as on the usual charts; the Astro Camera's bits on
     the left. Each camera's own stops go to mag through its SKY_MAG
     calibration, so every line is on the same sky scale. A camera with no
-    calibration (FirstScope) is not drawn."""
+    calibration (FirstScope) is not drawn.
+
+    weeks_back shifts the window that many whole windows earlier: 1 is the
+    SITREP_CHART_WEEKS weeks before the current chart (Peter 12-14). A night
+    before a camera's first SKY_MAG entry has no mag, so it is not drawn."""
     from datetime import date, datetime, timedelta, timezone
-    ref = _sky_cal("astrocam", last_night)
-    if not ref:
-        return ""
     last = date.fromisoformat(last_night)
     start = last - timedelta(days=last.weekday() + 7 * (SITREP_CHART_WEEKS - 1))
+    start -= timedelta(days=7 * SITREP_CHART_WEEKS * weeks_back)
+    win_last = start + timedelta(days=7 * SITREP_CHART_WEEKS - 1)
+    ref = _sky_cal("astrocam", min(last, win_last).isoformat())
+    if not ref:
+        return ""
     ndays = 7 * SITREP_CHART_WEEKS
     days = [start + timedelta(days=i) for i in range(ndays)]
     W, H = 520, 360
@@ -393,9 +399,11 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
                 g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.6" fill="{col}">'
                          f'<title>{html.escape(tip)}</title></circle>')
     # Frame, titles, axis labels, legend.
+    title = (f"How dark the sky was, the last {SITREP_CHART_WEEKS} weeks" if not weeks_back
+             else f"How dark the sky was, {start.day} {start:%b} to {win_last.day} {win_last:%b}")
     g.append(f'<rect x="{L}" y="{T}" width="{R - L}" height="{B - T}" fill="none" stroke="{ink}" stroke-width="0.9"/>')
     g.append(f'<text x="{(L + R) / 2}" y="13" text-anchor="middle" font-size="11.5" fill="{ink}" {font}>'
-             f'How dark the sky was, the last {SITREP_CHART_WEEKS} weeks</text>')
+             f'{html.escape(title)}</text>')
     g.append(f'<text transform="translate(12,{(T + B) / 2}) rotate(-90)" text-anchor="middle" '
              f'font-size="9.5" fill="{ink}" {font}>sky brightness, bits (Astro Camera)</text>')
     g.append(f'<text transform="translate({W - 6},{(T + B) / 2}) rotate(90)" text-anchor="middle" '
@@ -412,8 +420,8 @@ def _cams_chart(last_night, cams, stops_by_cam, median_by_cam=None):
             yy = ly + 12 + 14 * j
             g.append(f'<circle cx="{lx + 15}" cy="{yy - 3}" r="3" fill="{col}"/>'
                      f'<text x="{lx + 30}" y="{yy}" font-size="9.5" fill="{ink}" {font}>{html.escape(name)}</text>')
-    return (f'<svg class="sr-svg" viewBox="0 0 {W} {H}" role="img" aria-label="How dark the sky '
-            f'was, the last {SITREP_CHART_WEEKS} weeks, one line per camera">{"".join(g)}</svg>')
+    return (f'<svg class="sr-svg" viewBox="0 0 {W} {H}" role="img" aria-label="{html.escape(title)}, '
+            f'one marker per night per camera">{"".join(g)}</svg>')
 
 
 def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
@@ -493,6 +501,10 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
     out.append(f'<p class="sr-head" style="margin-top:0.6rem">Last night ({_sr_day(last)}):</p>')
     out.append(f'<div class="sr-rows">{"".join(rows_html)}</div>')
     chart = _cams_chart(last, cams, stops_by_cam, median_by_cam or {})
+    # The 12 weeks before that, below it (Peter 12-14, via astro-pipeline).
+    chart2 = _cams_chart(last, cams, stops_by_cam, median_by_cam or {}, weeks_back=1)
+    if chart2:
+        chart += f'<div style="margin-top:0.6rem">{chart2}</div>'
     if chart:
         out.append(f'<div class="sr-chart">{chart}'
                    f'<div class="sr-cap">How dark the sky typically was each night (the median over the hours when '
