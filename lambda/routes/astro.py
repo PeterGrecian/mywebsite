@@ -4212,13 +4212,13 @@ NOTE_DETAIL_CSS = '''
     .d-fig { margin: 0 0 1.4rem; background: var(--card-bg); border-radius: 8px; overflow: hidden; }
     .d-fig img, .d-fig video { width: 100%; height: auto; display: block; background: #000; }
     .d-fig figcaption { color: var(--text-secondary); font-size: 0.8rem; line-height: 1.5; padding: 0.6rem 0.85rem 0.75rem; }
-    .d-sum { font-size: 1rem; line-height: 1.65; margin: 0 0 0.8rem; }
-    .d-body { font-size: 1rem; line-height: 1.65; margin: 0 0 0.8rem; }  /* = .d-sum, one size (Peter 12-19) */
+    .d-sum { font-size: 0.8rem; line-height: 1.65; margin: 0 0 0.8rem; }
+    .d-body { font-size: 0.8rem; line-height: 1.65; margin: 0 0 0.8rem; }  /* = .d-sum = captions, one size (Peter 12-19) */
     h2 { font-size: 1rem; margin: 1.6rem 0 0.5rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
     h3 { font-size: 1rem; margin: 1.2rem 0 0.4rem; font-weight: 600; }
     h4 { font-size: 0.95rem; margin: 1rem 0 0.3rem; font-weight: 600; color: var(--text-secondary); }
-    .d-nums { font-size: 1rem; line-height: 1.65; padding-left: 1.2rem; margin: 0; }
-    .md-l { font-size: 1rem; line-height: 1.65; padding-left: 1.2rem; margin: 0 0 0.8rem; }
+    .d-nums { font-size: 0.8rem; line-height: 1.65; padding-left: 1.2rem; margin: 0; }
+    .md-l { font-size: 0.8rem; line-height: 1.65; padding-left: 1.2rem; margin: 0 0 0.8rem; }
     .md-l li { margin-bottom: 0.25rem; }
     .md-tw { overflow-x: auto; margin: 0 0 1.1rem; }
     .md-t { border-collapse: collapse; font-size: 0.86rem; min-width: 100%; }
