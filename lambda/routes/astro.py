@@ -472,7 +472,10 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
             out.append(f'<p class="sr-warn">The pipeline status is {_hours(age)} old: '
                        'its reporter may have stopped.</p>')
     for h in sitrep.get("hosts", []):
-        if not h.get("reachable", True):
+        # One missed probe is a blip (eclipticam's wifi drops a run or two an
+        # hour, 12-17..19): warn only after two in a row. unreachable_runs is
+        # the reporter's consecutive count; without it, warn as before.
+        if not h.get("reachable", True) and h.get("unreachable_runs", 2) >= 2:
             out.append(f'<p class="sr-warn">{e(h["host"])} cannot be reached, so its '
                        'rows below may be out of date.</p>')
     # Running now, and the next dawn runs.
