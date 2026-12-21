@@ -551,7 +551,8 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
 
 def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     cards = "".join(_card(c) for c in CAMERAS)
-    # Last night's darkness is the news, so it sits above the cameras (Peter, 11-24).
+    # Last night's darkness is the news: it leads the page, above the sitrep
+    # (Peter 11-24, 12-21: the graph he looks at every morning).
     dark_html = ""
     if dark_chart_url:
         dark_html = (f'<a class="dark-chart" href="/astro/astrocam">'
@@ -608,9 +609,9 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
   <div class="container">
     <h1>Astro</h1>
     <div class="subtitle">Long exposure, wide angle, automated astronomy.</div>
-    <p class="intro">Whilst Surbiton is hardly a dystopian concrete jungle, it does have a darkness score of 18.1 mag/arcsec&sup2; as I measured it, so patience is very much required to see the astonishing beauty of the night sky. I should have a bumper sticker saying &ldquo;urban astronomers do it all night every night.&rdquo; <a href="/astro/project" style="color: var(--accent);">The project explained</a></p>
-{sitrep_html}
+    <p class="intro">Whilst Surbiton is hardly a dystopian concrete jungle, it does have a darkness score of about 18 mag/arcsec&sup2; as I measured it, so patience is very much required to see the astonishing beauty of the night sky. I should have a bumper sticker saying &ldquo;urban astronomers do it all night every night.&rdquo; <a href="/astro/project" style="color: var(--accent);">The project explained</a></p>
 {dark_html}
+{sitrep_html}
 {cards}
 {collections}
 {historical}
