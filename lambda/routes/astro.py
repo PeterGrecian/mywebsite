@@ -484,7 +484,12 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
         cam = SITREP_CAMS.get(j.get("camera"), (j.get("camera") or j.get("host", ""),))[0]
         what = _JOB_WORDS.get(j.get("job"), j.get("job", "a job"))
         if j.get("night") and what == "processing night":
-            what += f" {_sr_day(j['night'])}"
+            # A malformed night (12-21: a backfill loop reported '$n;') drops
+            # the day from this line; it must not take the whole sitrep down.
+            try:
+                what += f" {_sr_day(j['night'])}"
+            except (TypeError, ValueError):
+                pass
         act.append(f'<li><b>Running:</b> {e(cam)}, {e(what)} '
                    f'({_hours(j.get("elapsed_s", 0))} so far)</li>')
     for j in sitrep.get("queued", []):
@@ -509,19 +514,25 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
         stops = stops_by_cam.get(cid, {})
         r = rows.get(last) or {"status": "missing"}
         st = r.get("status", "missing")
-        if st == "ok":
-            bits = [r["sky"]] if r.get("sky") not in (None, "unknown") else []
+        # Brightness is published before the images (astro-pipeline 12-21),
+        # so a night still processing can already have its number: show it.
+        early = st in ("queued", "running") and stops.get(last) is not None
+        if st == "ok" or early:
+            bits = [r["sky"]] if st == "ok" and r.get("sky") not in (None, "unknown") else []
             if stops.get(last) is not None:
                 bits.append(f"{stops[last]:.2f} bits")
                 ms = sitrep_mag(cid, last, stops[last])
                 if ms:
                     bits.append(f"{ms:.1f} mag/arcsec\u00b2")
+            if early:
+                bits.append("images still processing")
             line, cls = e(", ".join(bits) or "done"), ""
         elif st in ("queued", "running"):
             line, cls = e("still processing" if st == "running" else "waiting to be processed"), ""
         else:
             line, cls = e(st + (": " + r["reason"] if r.get("reason") else "")), " sr-bad"
-        ok = [d for d in nights if (rows.get(d) or {}).get("status") == "ok"]
+        ok = [d for d in nights if (rows.get(d) or {}).get("status") == "ok"
+              or stops.get(d) is not None]
         badge = ('<span class="sr-late">late</span>'
                  if (not ok) or ok[-1] < nights[-2] else "")
         sw = SITREP_COLOURS.get(cid, "var(--text)")
