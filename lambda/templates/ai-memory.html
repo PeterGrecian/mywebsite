@@ -51,11 +51,12 @@
       }}
     </style>
     {theme_css_js}
+    <style>:root {{ font-size: 17px; }}</style>
   </head>
   <body>
     <div class="container">
       <div class="nav">
-        <a href="/contents">Contents</a>
+        <a href="/" onclick="if (history.length > 1) {{ history.back(); return false; }}">&larr; Back</a>
       </div>
       <h1>Strands: AI That Remembers</h1>
       <p class="subtitle">an introduction to the strand methodology<br>
@@ -68,7 +69,7 @@
           and over again.</p>
         <p>It is tempting to keep a session open so the context is not lost.
           The cost per turn then climbs, because the whole context goes back
-          up each time you send a message. That is how these agents work.
+          up each time you send a message.
           Caching makes the re-read tolerable, but an interruption (lunch!)
           can be very expensive. If the context gets huge it will be compacted, which is lossy
           and cannot be edited: there is no reaching into a summary to correct
