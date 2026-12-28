@@ -65,12 +65,14 @@ HISTORICAL = [
     {
         "path": "/astro/canon",
         "title": "EOS Camera",
+        "dates": "3 to 16 Aug 2026",
         "desc": "Canon EOS 2000D DSLR: 30 s ISO-1600 fixed-focus subs, fixed mount. Nightly short-trail star-field stacks with hot/cold pixel masking.",
         "status": "live",
     },
     {
         "path": "/starcam",
         "title": "Star Camera",
+        "dates": "20 May to 4 June 2026",
         "desc": "Zenith-pointing OV5647: nightly stacks, plate-solved frames, derotation experiments.",
         "status": "live",
     },
@@ -79,9 +81,10 @@ HISTORICAL = [
 
 def _card(cam):
     badge = "" if cam["status"] == "live" else '<span class="badge">coming soon</span>'
+    dates = f'  <div class="cam-dates">{cam["dates"]}</div>\n' if cam.get("dates") else ""
     return f'''<a class="cam-card" href="{cam["path"]}">
   <div class="cam-title">{cam["title"]}{badge}</div>
-  <p class="cam-desc">{cam["desc"]}</p>
+{dates}  <p class="cam-desc">{cam["desc"]}</p>
 </a>
 '''
 
@@ -677,6 +680,7 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
     .spark {{ display: block; width: 100%; height: auto; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
+    .cam-dates {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0.1rem 0 0.2rem; }}
     .latest-line {{ font-size: 0.85rem; color: var(--text-secondary); margin: 0.2rem 0 0.9rem; line-height: 1.6; }}
     .latest-line a {{ color: var(--accent); text-decoration: none; white-space: nowrap; }}
     :root[data-theme="light"] .subtitle, :root[data-theme="light"] .intro, :root[data-theme="light"] .cam-desc {{ color: var(--text); }}
