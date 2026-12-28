@@ -100,6 +100,19 @@ LATEST_FAN_CAMERAS = [
 ]
 
 
+def _latest_id(title):
+    """Anchor on /astro/latest for a camera's card (the hub's link line uses it)."""
+    return re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
+
+
+def latest_links_html():
+    """One compact line of links into /astro/latest, separated by bullets (Peter 12-28)."""
+    links = ['<a href="/astro/latest#all">All 4 cameras</a>'] + [
+        f'<a href="/astro/latest#{_latest_id(t)}">{t.replace(":", "")}</a>'
+        for _s, t, _u, _b in LATEST_FAN_CAMERAS]
+    return ('<p class="latest-line">Latest results: ' + ' &middot; '.join(links) + '</p>')
+
+
 def _fmt_night(n):
     from datetime import date, timedelta
     d = date.fromisoformat(n)
@@ -117,11 +130,11 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
     parts = []
     if together:
         web, full, cap = together
-        parts.append(f'''<section class="card"><h2>All the cameras together</h2>
+        parts.append(f'''<section class="card" id="all"><h2>All the cameras together</h2>
 {fig(web, full, "every camera's fan on one map of the sky")}
 <p class="cap">{cap}</p></section>''')
     else:
-        parts.append('''<section class="card"><h2>All the cameras together</h2>
+        parts.append('''<section class="card" id="all"><h2>All the cameras together</h2>
 <p class="cap">Coming: every camera's fan placed on one map of the sky.</p></section>''')
     for title, blurb, night, page, web, full in fans:
         if night:
@@ -130,7 +143,7 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
                     'Tap the picture for the full size.</p>')
         else:
             body = f'<p class="cap">{blurb} No fan yet.</p>'
-        parts.append(f'<section class="card"><h2>{title}</h2>{body}</section>')
+        parts.append(f'<section class="card" id="{_latest_id(title)}"><h2>{title}</h2>{body}</section>')
     cards = "\n".join(parts)
     return f'''<!DOCTYPE html>
 <html lang="en">
@@ -664,6 +677,8 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
     .spark {{ display: block; width: 100%; height: auto; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
+    .latest-line {{ font-size: 0.85rem; color: var(--text-secondary); margin: 0.2rem 0 0.9rem; line-height: 1.6; }}
+    .latest-line a {{ color: var(--accent); text-decoration: none; white-space: nowrap; }}
     :root[data-theme="light"] .subtitle, :root[data-theme="light"] .intro, :root[data-theme="light"] .cam-desc {{ color: var(--text); }}
   </style>
 </head>
@@ -671,6 +686,7 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
   <div class="container">
     <h1>Astro</h1>
     <div class="subtitle">Long exposure, wide angle, automated astronomy.</div>
+    {latest_links_html()}
     <p class="intro">Whilst Surbiton is hardly a dystopian concrete jungle, it does have a darkness score of about 18 mag/arcsec&sup2; as I measured it, so patience is very much required to see the astonishing beauty of the night sky. I should have a bumper sticker saying &ldquo;urban astronomers do it all night every night.&rdquo; <a href="/astro/project" style="color: var(--accent);">The project explained</a></p>
 {dark_html}
 {sitrep_html}
