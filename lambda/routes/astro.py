@@ -4085,7 +4085,6 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
             inst_label = _note_label(inst)
             inst_html = (f'<a href="{INSTRUMENT_PAGES[inst]}">{inst_label}</a>'
                          if inst in INSTRUMENT_PAGES else inst_label)
-            meta = f'{_esc(e.get("date") or "")} &middot; {inst_html}'
             tags = "".join(f'<span class="n-tag">{_esc(t)}</span>'
                            for t in (e.get("tags") or []))
             tags_html = f'<div class="n-tags">{tags}</div>' if tags else ""
@@ -4093,13 +4092,28 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
             if e.get("night") and inst in NIGHT_PAGE_CAMERAS:
                 night_html = (f'<a href="/astro/{inst}/night/{e["night"]}">'
                               f'night page &rarr;</a>')
-            # The thumbnail is figure 1, so it is stamped with figure 1's
-            # camera and dates (the entry's date is when it was written).
+            # One line (Peter 12-28): when it was written, what observed the
+            # picture above and when, and, where the article reaches further,
+            # the span of all its figures. Each figure's field of view stays
+            # under it on the note's own page, not here.
             f0 = (e.get("figures") or [{}])[0]
-            shot_prov = provenance(
-                f0.get("camera") or (inst if inst in CAMERA_LABELS else None),
-                f0.get("taken_start"), f0.get("taken_end"), f0.get("nights"),
-                night=True, field=f0.get("field")) if thumb else ""
+            written = f'Written {_esc(e["date"])}' if e.get("date") else ""
+            if thumb:
+                cam = f0.get("camera")
+                same = (not cam or camera_label(cam).replace("-", " ").lower()
+                        == inst_label.replace("-", " ").lower())
+                obs = f'observed with {inst_html if same else _esc(camera_label(cam))}'
+                if f0.get("taken_start"):
+                    when = _esc(date_span(f0["taken_start"], f0.get("taken_end"), f0.get("nights"), night=True))
+                    # "(3 nights, above)", not "(3 nights) (above)"
+                    obs += f", {when[:-1]}, above)" if when.endswith(")") else f", {when} (above)"
+                span = _figures_span(e.get("figures") or [])
+                if span and span != (f0.get("taken_start"), f0.get("taken_end") or f0.get("taken_start"),
+                                     f0.get("nights")):
+                    obs += f', and in the article {_esc(date_span(*span, night=True))}'
+            else:
+                obs = inst_html
+            meta = " &middot; ".join(x for x in (written, obs) if x)
             shot = (f'<a class="n-shot" href="{href}">'
                     f'<img src="{thumb}" alt="{_esc(e.get("title"))}" '
                     f'loading="lazy"></a>' if thumb else "")
@@ -4111,7 +4125,7 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
                 f'<figure class="{cls}">{shot}'
                 f'<figcaption class="n-body">'
                 f'<div class="n-title">{title_html}</div>'
-                f'<div class="n-meta">{meta}</div>{shot_prov}'
+                f'<div class="n-meta">{meta}</div>'
                 f'{_paras(_note_blurb(e), "n-sum", _md_inline)}{sub}'
                 f'{tags_html}'
                 f'<div class="n-links">{night_html}'
@@ -4480,6 +4494,17 @@ def date_span(start, end=None, nights=None, night=False):
             a_txt = str(a.day)
     n = f' ({nights} nights)' if nights else ""
     return f'{a_txt} to {b_txt}{n}'
+
+
+def _figures_span(figs):
+    """(start, end, nights) over all of a note's dated figures, or None."""
+    dated = [f for f in figs if f.get("taken_start")]
+    if not dated:
+        return None
+    ns = [f["nights"] for f in dated if f.get("nights")]
+    return (min(f["taken_start"] for f in dated),
+            max(f.get("taken_end") or f["taken_start"] for f in dated),
+            max(ns) if ns else None)
 
 
 def provenance(camera, start=None, end=None, nights=None, night=False,
