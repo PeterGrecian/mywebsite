@@ -113,7 +113,8 @@ def latest_links_html():
     links = ['<a href="/astro/latest#all">All 4 cameras</a>'] + [
         f'<a href="/astro/latest#{_latest_id(t)}">{t.replace(":", "")}</a>'
         for _s, t, _u, _b in LATEST_FAN_CAMERAS]
-    return ('<p class="latest-line">Latest results: ' + ' &middot; '.join(links) + '</p>')
+    links += ['<a href="/astro/notes">Field Notes</a>', '<a href="/astro/transients">Transients</a>']
+    return ('<p class="latest-line">' + ' &middot; '.join(links) + '</p>')
 
 
 def _fmt_night(n):
