@@ -159,8 +159,6 @@ def render_contents_page(*, theme_css_js, private=False):
   </head>
   <body>
     <h1>My Projects</h1>
-    <p class="tagline">Consultant developer. I build and share the strands
-      method for developing code with AI.</p>
     <div class="links-container">
 {links_html}    </div>
     <div class="footer-nav">
