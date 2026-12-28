@@ -4431,6 +4431,12 @@ def _route_x56(rq):
             'headers': {'Content-Type': 'text/html; charset=utf-8'}
         }
 
+    # A note merged into another keeps its address: it follows the content
+    # (Peter 12-28: Newton's rings went into the rings investigation).
+    if selected in NOTE_MOVED:
+        return {'statusCode': 301,
+                'headers': {'Location': f'/astro/notes/{NOTE_MOVED[selected]}'}, 'body': ''}
+
     # 2. Instrument filter, or the whole logbook.
     counts = note_instrument_counts(items)
     known = {c[0] for c in counts}
@@ -4449,6 +4455,10 @@ def _route_x56(rq):
                                    counts=counts, selected=selected),
         'headers': {'Content-Type': 'text/html; charset=utf-8'}
     }
+
+
+# Notes taken into another note, old id -> the note that holds them now.
+NOTE_MOVED = {'2026-10-10-astrocam-rings': '2026-10-21-astrocam-rings-not-the-glass'}
 
 
 def _route_x57(rq):
