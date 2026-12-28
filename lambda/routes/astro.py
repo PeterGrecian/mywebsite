@@ -4142,13 +4142,14 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Field Notes</title>
   {theme_css_js}
+    .subtitle a {{ color: var(--accent); text-decoration: none; }}
   <style>{NOTES_CSS}{PROV_CSS} .n-body .prov {{ margin: 0.15rem 0 0.4rem; }}</style>
 </head>
 <body>
   <div class="container">
     <h1>{heading}</h1>
-    <div class="subtitle">A logbook of what the instruments showed, and what
-      we concluded from it.</div>
+    <div class="subtitle">Investigations into some interesting observations.
+      See also <a href="/astro/transients">Transients</a>.</div>
     {chips_html}
     {body}
     <div class="footer"><a href="/astro">&larr; Astro</a> &middot;
