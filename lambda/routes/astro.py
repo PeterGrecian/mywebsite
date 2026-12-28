@@ -4152,8 +4152,8 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Field Notes</title>
   {theme_css_js}
-    .subtitle a {{ color: var(--accent); text-decoration: none; }}
-  <style>{NOTES_CSS}{PROV_CSS} .n-body .prov {{ margin: 0.15rem 0 0.4rem; }}</style>
+  <style>{NOTES_CSS}{PROV_CSS} .n-body .prov {{ margin: 0.15rem 0 0.4rem; }}
+    .subtitle a {{ color: var(--accent); text-decoration: none; }}</style>
 </head>
 <body>
   <div class="container">
