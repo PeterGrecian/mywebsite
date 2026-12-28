@@ -157,7 +157,7 @@
   {
     "path": "ai-memory",
     "title": "AI Fabric Deck: Strands - AI That Remembers",
-    "description": "The screenshot shows the Deck, the user interface to AIFabric. Each tab is a strand: a Claude or Antigravity session concerned with one part of the overall project.",
+    "description": "The screenshot shows the Deck, the user interface to AIFabric. Each tab is a strand: a Claude or Antigravity session concerned with one part of the overall project. Each strand runs in a tmux session, so the whole of AIFabric can command it: strands send each other mail, control their own settings (including /clear and /exit), and manage their context, git drift and cache age. AIFabric stores session transcripts in a database for searching, translates transcripts between model vendors, and keeps state in git. The crucial component is the strand, explained in this article.",
     "color": "pastel-lavender",
     "sort_order": 1,
     "visible": true,
