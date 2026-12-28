@@ -4087,7 +4087,7 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
                          if inst in INSTRUMENT_PAGES else inst_label)
             tags = "".join(f'<span class="n-tag">{_esc(t)}</span>'
                            for t in (e.get("tags") or []))
-            tags_html = f'<div class="n-tags">{tags}</div>' if tags else ""
+            tags_html = ""   # keyword lists not shown (Peter 12-28); tags stay in the manifest
             night_html = ""
             if e.get("night") and inst in NIGHT_PAGE_CAMERAS:
                 night_html = (f'<a href="/astro/{inst}/night/{e["night"]}">'
@@ -4393,7 +4393,7 @@ def render_astro_note_detail(*, theme_css_js, item, prev_item=None,
 
     tags = "".join(f'<span class="d-tag">{_esc(t)}</span>'
                    for t in (item.get("tags") or []))
-    tags_html = f'<div class="d-tags">{tags}</div>' if tags else ""
+    tags_html = ""   # keyword lists not shown (Peter 12-28); tags stay in the manifest
 
     nav = []
     if prev_item and prev_item.get("id"):
