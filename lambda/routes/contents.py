@@ -84,7 +84,11 @@ def render_contents_page(*, theme_css_js, private=False):
         extra_label = item.get('extra_label', '')
         private_badge = ('<sup class="badge">PRIVATE</sup>'
                          if item.get('auth_required') else '')
-        img = (f'        <img class="card-img" src="{image_url}" alt="">\n'
+        # image_full: show the whole picture at its own aspect instead of
+        # the 140px centre crop. For screenshots whose top edge (a window
+        # title bar) is the point, as on the AI Fabric Deck card.
+        img_class = 'card-img full' if item.get('image_full') else 'card-img'
+        img = (f'        <img class="{img_class}" src="{image_url}" alt="">\n'
                if image_url else '')
         extra = (f'        <a class="card-extra" href="{extra_url}" '
                  f'target="_blank" rel="noopener">{extra_label}</a>\n'
@@ -124,6 +128,7 @@ def render_contents_page(*, theme_css_js, private=False):
       .card {{ position: relative; background: var(--card-bg); border: 1px solid var(--divider); border-radius: 12px; overflow: hidden; text-align: left; transition: opacity 0.2s; }}
       .card:hover {{ opacity: 0.85; }}
       .card-img {{ display: block; width: 100%; height: 140px; object-fit: cover; background: var(--divider); }}
+      .card-img.full {{ height: auto; }}
       .card-body {{ padding: 0.9rem 1.1rem; }}
       .card-title {{ display: block; color: var(--accent); text-decoration: none; font-size: 1.1rem; font-weight: 500; }}
       /* Stretches the title's hit area over the whole card, so the card is
@@ -148,7 +153,7 @@ def render_contents_page(*, theme_css_js, private=False):
       .footer-nav a {{ display: inline-block; padding: 0.5rem 1.25rem; border-radius: 50px; color: var(--accent); background: var(--card-bg); border: 1px solid var(--divider); text-decoration: none; font-size: 0.85rem; word-break: break-all; max-width: 100%; transition: opacity 0.2s; }}
       .footer-nav a:hover {{ opacity: 0.8; }}
       .colophon {{ margin-top: 2.5rem; color: var(--text-secondary); font-size: 0.8rem; max-width: 500px; line-height: 1.5; }}
-      @media (max-width: 768px) {{ h1 {{ font-size: 2rem; margin-bottom: 1.5rem; }} .card-body {{ padding: 0.8rem 0.9rem; }} .card-title {{ font-size: 1rem; }} .card-img {{ height: 110px; }} }}
+      @media (max-width: 768px) {{ h1 {{ font-size: 2rem; margin-bottom: 1.5rem; }} .card-body {{ padding: 0.8rem 0.9rem; }} .card-title {{ font-size: 1rem; }} .card-img {{ height: 110px; }} .card-img.full {{ height: auto; }} }}
     </style>
     {theme_css_js}
   </head>

@@ -163,7 +163,8 @@
     "visible": true,
     "extra_url": "https://github.com/PeterGrecian/ai-strands",
     "extra_label": "Try it by cloning the repo!",
-    "image_url": "https://s3-eu-west-1.amazonaws.com/www.petergrecian.co.uk/assets/cards/aifabric-deck-2.jpg"
+    "image_url": "https://s3-eu-west-1.amazonaws.com/www.petergrecian.co.uk/assets/cards/aifabric-deck-2.jpg",
+    "image_full": true
   },
   {
     "path": "biog",
