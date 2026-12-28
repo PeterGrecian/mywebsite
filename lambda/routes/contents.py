@@ -134,7 +134,7 @@ def render_contents_page(*, theme_css_js, private=False):
       /* Stretches the title's hit area over the whole card, so the card is
          clickable without nesting anchors. */
       .card-title::after {{ content: ""; position: absolute; inset: 0; }}
-      .card .description {{ display: block; font-size: 0.85rem; margin-top: 0.25rem; color: var(--text-secondary); line-height: 1.45; }}
+      .card .description {{ display: block; white-space: pre-line; font-size: 0.85rem; margin-top: 0.25rem; color: var(--text-secondary); line-height: 1.45; }}
       /* Above the stretched title, so a second link keeps its own clicks. */
       .card-extra {{ position: relative; z-index: 1; display: inline-block; margin-top: 0.6rem; font-size: 0.8rem; color: var(--accent); text-decoration: none; border: 1px solid var(--divider); border-radius: 20px; padding: 0.3rem 0.8rem; }}
       .card-extra:hover {{ background: var(--divider); }}
