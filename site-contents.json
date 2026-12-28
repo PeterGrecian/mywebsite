@@ -156,8 +156,8 @@
   },
   {
     "path": "ai-memory",
-    "title": "Strands: AI That Remembers",
-    "description": "an introduction to the strand methodology",
+    "title": "AI Fabric Deck: Strands - AI That Remembers",
+    "description": "The screenshot shows the Deck, the user interface to AIFabric. Each tab is a strand: a Claude or Antigravity session concerned with one part of the overall project.",
     "color": "pastel-lavender",
     "sort_order": 1,
     "visible": true,

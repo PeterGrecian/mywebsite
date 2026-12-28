@@ -43,8 +43,10 @@ def render_contents_page(*, theme_css_js, private=False):
         items = [i for i in items if not i.get('auth_required')]
 
     # header_link entries are not projects, so they are not cards: they are
-    # links under the name. Biography is the case that prompted it: a card
-    # in a list of things I built reads as another project.
+    # links in the footer, beside LinkedIn and GitHub. Biography is the case
+    # that prompted it: a card in a list of things I built reads as another
+    # project. (They sat under the name until 2026-12-28, when the page
+    # became "My Projects" and Peter moved them to the bottom.)
     header_items = [i for i in items if i.get('header_link')]
     items = [i for i in items if not i.get('header_link')]
     header_html = ""
@@ -52,7 +54,7 @@ def render_contents_page(*, theme_css_js, private=False):
         links = "".join(
             f'<a href="/{i.get("path", "").lstrip("/")}">{i.get("title", "")}</a>'
             for i in header_items)
-        header_html = f'    <div class="header-nav">{links}</div>\n'
+        header_html = links
 
     # Build the cards.
     #
@@ -151,14 +153,13 @@ def render_contents_page(*, theme_css_js, private=False):
     {theme_css_js}
   </head>
   <body>
-    <h1>Peter Grecian</h1>
+    <h1>My Projects</h1>
     <p class="tagline">Consultant developer. I build and share the strands
-      method for developing code with AI.
-      <a href="https://www.linkedin.com/in/peter-grecian-1700a317/"
-         target="_blank" rel="noopener">LinkedIn</a></p>
-{header_html}    <div class="links-container">
+      method for developing code with AI.</p>
+    <div class="links-container">
 {links_html}    </div>
     <div class="footer-nav">
+      {header_html}<a href="https://www.linkedin.com/in/peter-grecian-1700a317/" target="_blank" rel="noopener">LinkedIn</a>
       <a href="https://github.com/PeterGrecian" target="_blank" rel="noopener">https://github.com/PeterGrecian</a>
     </div>
     <p class="colophon">This website is powered by API Gateway, Python
