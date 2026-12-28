@@ -4028,6 +4028,7 @@ NOTES_CSS = '''
     .n-links { display: flex; gap: 0.8rem; align-items: center; margin-top: 0.7rem; padding-top: 0.45rem; border-top: 1px solid rgba(255,255,255,0.05); font-size: 0.8rem; }
     .n-links a { color: var(--accent); text-decoration: none; }
     .n-read { margin-left: auto; font-weight: 500; }
+    .n-more { color: var(--accent); text-decoration: none; white-space: nowrap; }
     .empty { text-align: center; color: var(--text-secondary); }
     code { font-size: 0.85em; }
     .footer { text-align: center; font-size: 0.85rem; margin: 2rem 0 1rem; }
@@ -4121,16 +4122,25 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
             title_html = f'<a href="{href}">{title}</a>' if href else title
             sub = (f'<div class="n-sum">{_esc(e["subtitle"])}</div>'
                    if e.get("subtitle") and not _note_blurb(e) else "")
+            # "more..." inline at the end of the blurb, not a separate
+            # "Read the note" line (Peter 12-28).
+            blurb_html = _paras(_note_blurb(e), "n-sum", _md_inline) + sub
+            more = f'<a class="n-more" href="{href}">more&hellip;</a>' if href else ""
+            if more and blurb_html.endswith("</p>"):
+                blurb_html = blurb_html[:-4] + " " + more + "</p>"
+            elif more and blurb_html.endswith("</div>"):
+                blurb_html = blurb_html[:-6] + " " + more + "</div>"
+            elif more:
+                blurb_html += f'<p class="n-sum">{more}</p>'
+            links_html = f'<div class="n-links">{night_html}</div>' if night_html else ""
             cards.append(
                 f'<figure class="{cls}">{shot}'
                 f'<figcaption class="n-body">'
                 f'<div class="n-title">{title_html}</div>'
                 f'<div class="n-meta">{meta}</div>'
-                f'{_paras(_note_blurb(e), "n-sum", _md_inline)}{sub}'
-                f'{tags_html}'
-                f'<div class="n-links">{night_html}'
-                f'<a class="n-read" href="{href}">Read the note &rarr;</a>'
-                f'</div></figcaption></figure>')
+                f'{blurb_html}'
+                f'{tags_html}{links_html}'
+                f'</figcaption></figure>')
         body = f'<div class="n-list">{"".join(cards)}</div>'
 
     heading = ("Field Notes" if not selected
@@ -4148,8 +4158,8 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
 <body>
   <div class="container">
     <h1>{heading}</h1>
-    <div class="subtitle">Investigations into some interesting observations.
-      See also <a href="/astro/transients">Transients</a>.</div>
+    <div class="subtitle">Investigations into some interesting observations.<br>
+      (See also <a href="/astro/transients">Transients</a>.)</div>
     {chips_html}
     {body}
     <div class="footer"><a href="/astro">&larr; Astro</a> &middot;
