@@ -106,7 +106,7 @@ def render_contents_page(*, theme_css_js, private=False):
         if path == 'ai-memory':
             links_html += ('''      <div class="section-break">
         <hr>
-        <span>Some projects developed using strands:</span>
+        <span>Some projects developed using AIFabric with strands:</span>
       </div>\n''')
 
     # noindex on the private page: it is behind Basic Auth, so a crawler
