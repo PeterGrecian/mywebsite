@@ -541,13 +541,29 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
                          f'<span class="sr-last{cls}">{line}</span></a>')
     out.append(f'<p class="sr-head" style="margin-top:0.6rem">Last night ({_sr_day(last)}):</p>')
     out.append(f'<div class="sr-rows">{"".join(rows_html)}</div>')
+    # The long charts live on their own page now (Peter 12-28).
+    out.append('<p class="sr-more"><a href="/astro/brightness-history">Brightness History &rarr;</a> how dark the sky was night by night, the last 12 weeks and the 12 before</p>')
+    return "".join(out)
+
+
+def brightness_history_charts(sitrep, stops_by_cam, now_utc, median_by_cam=None):
+    """The two long charts (the last SITREP_CHART_WEEKS weeks, and the same
+    span before it), with their caption: the Brightness History page. They
+    were under the /astro sitrep until 2026-12-28 (Peter: a separate page with
+    a link). The cameras are the sitrep's nightly ones, as on the hub."""
+    if not sitrep:
+        return ""
+    last = sitrep_nights(now_utc)[-1]
+    cams = [c.get("camera") for c in sitrep.get("cameras", [])
+            if c.get("expected_nightly") and c.get("camera") in SITREP_CAMS]
+    parts = []
     chart = _cams_chart(last, cams, stops_by_cam, median_by_cam or {})
     # The 12 weeks before that, below it (Peter 12-14, via astro-pipeline).
     chart2 = _cams_chart(last, cams, stops_by_cam, median_by_cam or {}, weeks_back=1)
     if chart2:
         chart += f'<div style="margin-top:0.6rem">{chart2}</div>'
     if chart:
-        out.append(f'<div class="sr-chart">{chart}'
+        parts.append(f'<div class="sr-chart">{chart}'
                    f'<div class="sr-cap">How dark the sky typically was each night (the median over the hours when '
                    f'the Sun is more than 12\u00b0 down; hover for the darkest 10 minutes), one line per camera, '
                    f'lower is darker, Mondays ruled and dated. The cameras are matched to the '
@@ -557,7 +573,40 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
                    f'moons; the week either side of each full moon is shaded grey. Hollow markers are '
                    f'estimates from before a camera was calibrated: the same sensor, with its first '
                    f'calibration carried back.</div></div>')
-    return "".join(out)
+    return "".join(parts)
+
+
+def render_brightness_history(*, theme_css_js, charts_html=""):
+    """/astro/brightness-history: the long darkness charts, on a page of their own."""
+    if not charts_html:
+        charts_html = '<p class="sr-warn">The brightness history is not available just now.</p>'
+    return f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brightness History</title>
+  {theme_css_js}
+  <style>
+    body {{ font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 1rem; }}
+    .container {{ max-width: 800px; margin: 0 auto; }}
+    h1 {{ text-align: center; font-size: 1.6rem; margin: 1.5rem 0 1rem; }}
+    .sr-warn {{ color: var(--warning); font-size: 0.85rem; }}
+    .sr-chart {{ margin-bottom: 1.5rem; }}
+    .sr-svg {{ display: block; width: 100%; height: auto; border-radius: 12px; }}
+    .sr-cap {{ color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin-top: 0.3rem; }}
+    .footer {{ text-align: center; color: var(--text-secondary); font-size: 0.75rem; margin: 2rem 0 1rem; }}
+    .footer a {{ color: var(--accent); text-decoration: none; }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Brightness History</h1>
+    {charts_html}
+    <div class="footer"><a href="/astro">&larr; Astro</a> &middot; <a href="/contents">Home</a></div>
+  </div>
+</body>
+</html>'''
 
 
 def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
@@ -607,6 +656,8 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     .sr-name {{ font-weight: 600; color: var(--accent); }}
     .sr-row .sr-last {{ margin: 0 0 0 auto; text-align: right; color: var(--text-secondary); }}
     .sr-row .sr-bad {{ color: var(--error); }}
+    .sr-more {{ font-size: 0.85rem; color: var(--text-secondary); margin: 0 0 1.5rem; }}
+    .sr-more a {{ color: var(--accent); text-decoration: none; font-weight: 600; }}
     .sr-chart {{ margin-bottom: 1.5rem; }}
     .sr-svg {{ display: block; width: 100%; height: auto; border-radius: 12px; }}
     .sr-cap {{ color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin-top: 0.3rem; }}

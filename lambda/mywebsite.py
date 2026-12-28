@@ -4044,25 +4044,13 @@ def _route_springcam_fullres(rq):
     return html
 
 
-def _route_astro(rq):
-    event, context, path, route = rq.event, rq.context, rq.path, rq.route
-    stage, host, root, ip = rq.stage, rq.host, rq.root, rq.ip
-    headers, fav, start_time = rq.headers, rq.fav, rq.start_time
-    html = ''
-    from routes.astro import render_astro_hub
-    # How dark last night was is the news, so astrocam's chart leads the hub.
-    dark_chart_url = None
-    try:
-        s3_client().head_object(Bucket=ASTRO_BUCKET,
-                                Key='astrocam/brightness-combined.png')
-        dark_chart_url = get_presigned_url('astrocam/brightness-combined.png',
-                                           bucket=ASTRO_BUCKET)
-    except Exception:
-        pass
+def _astro_sitrep_inputs():
+    """(sitrep, stops_by_cam, median_by_cam) for the /astro hub and
+    /astro/brightness-history, fetched from S3 in parallel."""
     # Sitrep: astro-pipeline's state/pipeline/sitrep.json plus each nightly
     # camera's index.json (for per-night darkness). Fetched in parallel; any
     # failure degrades to a "not available" line, never a broken hub.
-    from routes.astro import render_sitrep, SITREP_INDEX
+    from routes.astro import SITREP_INDEX
     from concurrent.futures import ThreadPoolExecutor
 
     def _get_json(key):
@@ -4088,8 +4076,45 @@ def _route_astro(rq):
         median_by_cam[cam] = {n['night']: n['dark_median_stops'] for n in idx.get('nights', [])
                               if n.get('night') and not n.get('excluded')
                               and isinstance(n.get('dark_median_stops'), (int, float))}
+    return got.get('state/pipeline/sitrep.json'), stops_by_cam, median_by_cam
+
+
+def _route_astro_brightness_history(rq):
+    """The long darkness charts, moved off the hub to their own page (Peter 12-28)."""
+    from routes.astro import brightness_history_charts, render_brightness_history
+    sitrep, stops_by_cam, median_by_cam = _astro_sitrep_inputs()
     try:
-        sitrep_html = render_sitrep(got.get('state/pipeline/sitrep.json'), stops_by_cam,
+        charts = brightness_history_charts(sitrep, stops_by_cam, datetime.now(timezone.utc),
+                                           median_by_cam=median_by_cam)
+    except Exception as e:
+        print(f"astro brightness history render failed: {e}")
+        charts = ''
+    return {
+        'statusCode': 200,
+        'body': render_brightness_history(theme_css_js=THEME_CSS_JS, charts_html=charts),
+        'headers': {'Content-Type': 'text/html; charset=utf-8'}
+    }
+
+
+def _route_astro(rq):
+    event, context, path, route = rq.event, rq.context, rq.path, rq.route
+    stage, host, root, ip = rq.stage, rq.host, rq.root, rq.ip
+    headers, fav, start_time = rq.headers, rq.fav, rq.start_time
+    html = ''
+    from routes.astro import render_astro_hub
+    # How dark last night was is the news, so astrocam's chart leads the hub.
+    dark_chart_url = None
+    try:
+        s3_client().head_object(Bucket=ASTRO_BUCKET,
+                                Key='astrocam/brightness-combined.png')
+        dark_chart_url = get_presigned_url('astrocam/brightness-combined.png',
+                                           bucket=ASTRO_BUCKET)
+    except Exception:
+        pass
+    from routes.astro import render_sitrep
+    sitrep, stops_by_cam, median_by_cam = _astro_sitrep_inputs()
+    try:
+        sitrep_html = render_sitrep(sitrep, stops_by_cam,
                                     datetime.now(timezone.utc), median_by_cam=median_by_cam)
     except Exception as e:
         print(f"astro sitrep render failed: {e}")
@@ -6544,6 +6569,7 @@ _ROUTES_EXACT = {
     '/t3': _route_t3,
     '/springcam': _route_springcam,
     '/astro': _route_astro,
+    '/astro/brightness-history': _route_astro_brightness_history,
     '/astro/project': _route_astro_project,
     '/astro/latest': _route_astro_latest,
     '/astro/starcam': _route_astro_starcam,
