@@ -4028,6 +4028,8 @@ NOTES_CSS = '''
     .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin-bottom: 1.2rem; }
     .chip { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--card-bg); color: var(--text-secondary); text-decoration: none; font-size: 0.8rem; }
     .chip:hover { opacity: 0.85; }
+    .note-line { text-align: center; font-size: 0.85rem; line-height: 1.7; color: var(--text-secondary); margin: 0 0 1.2rem; }
+    .note-line a { color: var(--accent); text-decoration: none; white-space: nowrap; }
     .chip.on { color: var(--accent); }
     .chip .n { opacity: 0.6; font-size: 0.72rem; margin-left: 0.2rem; }
     .n-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
@@ -4058,6 +4060,20 @@ NOTES_CSS = '''
 '''
 
 
+# Short names for the link line at the top of /astro/notes (Peter 12-28);
+# a note not listed falls back to its title.
+NOTE_SHORT = {
+    "2026-12-28-delta-cephei": "Delta Cephei", "2026-12-19-andromeda": "Andromeda",
+    "2026-11-13-winter-milky-way": "Winter Milky Way", "2026-10-13-milky-way": "Milky Way north",
+    "2026-11-05-morning-deliveries": "Morning deliveries", "2026-10-30-arcsecond": "Arc second",
+    "2026-10-11-arcminute": "Arc minute", "2026-10-11-uranus": "Uranus",
+    "2026-10-11-sharpest-resolved": "Sharpest resolved", "2026-10-11-quests": "Quests",
+    "2026-10-10-orion-m42": "Orion and M42", "2026-09-22-firstscope-limiting-magnitude": "FirstScope depth",
+    "2026-09-22-astrocam-plate-solve": "Plate solving", "2026-09-21-astrocam-sky-brightness": "Sky brightness",
+    "2026-09-20-firstscope-derotation": "De-rotation", "2026-10-21-astrocam-rings-not-the-glass": "Rings",
+}
+
+
 def render_astro_notes(*, theme_css_js, items, counts, selected=None):
     """The Field Notes index: dated entries, newest first, chips by instrument.
 
@@ -4073,7 +4089,11 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
         on = " on" if slug == selected else ""
         chips.append(f'<a class="chip{on}" href="/astro/notes/{slug}">'
                      f'{label} <span class="n">{n}</span></a>')
-    chips_html = f'<div class="chips">{"".join(chips)}</div>'
+    # One line of short-named links to the articles instead of the instrument
+    # chips (Peter 12-28); /astro/notes/<instrument> still filters by URL.
+    art = [f'<a href="/astro/notes/{_esc(e["id"])}">{_esc(NOTE_SHORT.get(e["id"]) or e.get("title") or e["id"])}</a>'
+           for e in items if e.get("id")]
+    chips_html = f'<p class="note-line">{" &middot; ".join(art)}</p>' if art else ""
 
     if not items:
         body = ('<p class="empty">No entries for this instrument yet.</p>'
