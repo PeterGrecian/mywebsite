@@ -626,6 +626,24 @@ def render_brightness_history(*, theme_css_js, charts_html=""):
 </html>'''
 
 
+# Field of view and pixel scale of the four cameras, for the hub (Peter
+# 2026-12-29). Values are the solved ones from ~/astro/<camera>/camera.json
+# (FirstScope from its own page's 2026-10-30 solve), per native photosite;
+# deliverables mostly use 2x2-binned frames, which doubles the scale. The
+# v3 Wide is gnomonic, so its scale falls from 1.76' at the centre to about
+# 0.7' at the edge: one number would be wrong almost everywhere.
+_CAMERA_SCALE_TABLE = """<h2 class="section">The cameras at a glance</h2>
+<div class="scale-wrap"><table class="scale">
+<thead><tr><th>Camera</th><th>Sensor and optics</th><th>Field of view</th><th>Arcmin per pixel</th></tr></thead>
+<tbody>
+<tr><td><a href="/astro/astrocam">Astro Camera</a></td><td>Pi Camera Module 3 (IMX708)</td><td>75&deg; &times; 42&deg;</td><td>0.98&prime;</td></tr>
+<tr><td><a href="/astro/eclipticam/v3w">Ecliptic Camera, wide</a></td><td>Pi Camera Module 3 Wide (IMX708)</td><td>99&deg; &times; 67&deg;</td><td>1.76&prime; at centre, ~0.7&prime; at edge</td></tr>
+<tr><td><a href="/astro/eclipticam/hq16">Ecliptic Camera, narrow</a></td><td>Pi HQ (IMX477), 16 mm lens</td><td>22.4&deg; &times; 16.9&deg;</td><td>0.33&prime;</td></tr>
+<tr><td><a href="/astro/firstscope">FirstScope</a></td><td>Pi HQ (IMX477), 76 mm f/4 Newtonian, 300 mm</td><td>1.24&deg; &times; 0.93&deg;</td><td>0.018&prime; (1.1&Prime;)</td></tr>
+</tbody></table></div>
+<div class="scale-cap">Per sensor pixel, from plate solves. Most images on this site are binned 2&times;2, which doubles these figures. For scale, the Moon is about 30&prime; across.</div>"""
+
+
 def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     cards = "".join(_card(c) for c in CAMERAS)
     # Last night's darkness is the news: it leads the page, above the sitrep
@@ -681,6 +699,13 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
     .spark {{ display: block; width: 100%; height: auto; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
+    .scale-wrap {{ overflow-x: auto; background: var(--card-bg); border-radius: 12px; padding: 0.3rem 0.8rem; }}
+    .scale {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; }}
+    .scale th {{ text-align: left; font-weight: 600; color: var(--text-secondary); padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--divider); }}
+    .scale td {{ padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--divider); vertical-align: top; }}
+    .scale tr:last-child td {{ border-bottom: none; }}
+    .scale a {{ color: var(--accent); text-decoration: none; font-weight: 600; }}
+    .scale-cap {{ color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin: 0.4rem 0 0.8rem; }}
     .cam-dates {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0.1rem 0 0.2rem; }}
     .latest-line {{ font-size: 0.85rem; color: var(--text-secondary); margin: 0.2rem 0 0.9rem; line-height: 1.6; }}
     .latest-line a {{ color: var(--accent); text-decoration: none; white-space: nowrap; }}
@@ -696,6 +721,7 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
 {dark_html}
 {sitrep_html}
 {cards}
+{_CAMERA_SCALE_TABLE}
 {collections}
 {historical}
     <div class="footer">
