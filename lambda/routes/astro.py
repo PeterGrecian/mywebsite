@@ -643,7 +643,7 @@ _CAMERA_SCALE_TABLE = """<h2 class="section">The cameras at a glance</h2>
 <tr><td><a href="/astro/eclipticam/hq16">Ecliptic Camera, narrow</a></td><td>Pi HQ (IMX477), 16 mm lens</td><td>SSW, 20&deg; up</td><td>22.4&deg; &times; 16.9&deg;</td><td>19.9&Prime;</td></tr>
 <tr><td><a href="/astro/firstscope">FirstScope</a></td><td>Pi HQ (IMX477), 76 mm f/4 Newtonian, 300 mm</td><td>N, 52&deg; up, on the pole</td><td>1.24&deg; &times; 0.93&deg;</td><td>1.1&Prime;</td></tr>
 </tbody></table></div>
-<div class="scale-cap">Per sensor pixel, from plate solves. Most images on this site are binned 2&times;2, which doubles these figures. For scale, the Moon is about 1800&Prime; (30&prime;) across. All four are fixed: the sky turns through the frame.</div>"""
+<div class="scale-cap">Per sensor pixel, from plate solves. Most images on this site are binned 2&times;2, which doubles these figures. For scale: the Moon is about 1800&Prime; (30&prime;) across; Jupiter&rsquo;s four big moons swing out to about 140&Prime; (Io) to 620&Prime; (Callisto) from the planet; Mars&rsquo;s moons stay within about 30&Prime; (Phobos) and 80&Prime; (Deimos) of Mars, at best; Polaris A and B are 18&Prime; apart. All four are fixed: the sky turns through the frame.</div>"""
 
 
 def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
