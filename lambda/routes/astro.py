@@ -626,22 +626,24 @@ def render_brightness_history(*, theme_css_js, charts_html=""):
 </html>'''
 
 
-# Field of view and pixel scale of the four cameras, for the hub (Peter
-# 2026-12-29). Values are the solved ones from ~/astro/<camera>/camera.json
+# Pointing, field of view and pixel scale of the four cameras, for the hub
+# (Peter 2026-12-29). Pointing is alt-az of the frame centre: astrocam from
+# astro-science's 12-12 solve (RA 180.05 Dec 79.95 at 02:30:01 UTC), the
+# others from their position_registry entries. Values are the solved ones from ~/astro/<camera>/camera.json
 # (FirstScope from its own page's 2026-10-30 solve), per native photosite;
 # deliverables mostly use 2x2-binned frames, which doubles the scale. The
-# v3 Wide is gnomonic, so its scale falls from 1.76' at the centre to about
-# 0.7' at the edge: one number would be wrong almost everywhere.
+# v3 Wide is gnomonic, so its scale falls from 105" at the centre to about
+# 44" at the edge: one number would be wrong almost everywhere.
 _CAMERA_SCALE_TABLE = """<h2 class="section">The cameras at a glance</h2>
 <div class="scale-wrap"><table class="scale">
-<thead><tr><th>Camera</th><th>Sensor and optics</th><th>Field of view</th><th>Arcmin per pixel</th></tr></thead>
+<thead><tr><th>Camera</th><th>Sensor and optics</th><th>Centre points</th><th>Field of view</th><th>Arcsec per pixel</th></tr></thead>
 <tbody>
-<tr><td><a href="/astro/astrocam">Astro Camera</a></td><td>Pi Camera Module 3 (IMX708)</td><td>75&deg; &times; 42&deg;</td><td>0.98&prime;</td></tr>
-<tr><td><a href="/astro/eclipticam/v3w">Ecliptic Camera, wide</a></td><td>Pi Camera Module 3 Wide (IMX708)</td><td>99&deg; &times; 67&deg;</td><td>1.76&prime; at centre, ~0.7&prime; at edge</td></tr>
-<tr><td><a href="/astro/eclipticam/hq16">Ecliptic Camera, narrow</a></td><td>Pi HQ (IMX477), 16 mm lens</td><td>22.4&deg; &times; 16.9&deg;</td><td>0.33&prime;</td></tr>
-<tr><td><a href="/astro/firstscope">FirstScope</a></td><td>Pi HQ (IMX477), 76 mm f/4 Newtonian, 300 mm</td><td>1.24&deg; &times; 0.93&deg;</td><td>0.018&prime; (1.1&Prime;)</td></tr>
+<tr><td><a href="/astro/astrocam">Astro Camera</a></td><td>Pi Camera Module 3 (IMX708)</td><td>NNE, 55&deg; up, near the pole</td><td>75&deg; &times; 42&deg;</td><td>59&Prime;</td></tr>
+<tr><td><a href="/astro/eclipticam/v3w">Ecliptic Camera, wide</a></td><td>Pi Camera Module 3 Wide (IMX708)</td><td>SSW, 31&deg; up</td><td>99&deg; &times; 67&deg;</td><td>105&Prime; at centre, ~44&Prime; at edge</td></tr>
+<tr><td><a href="/astro/eclipticam/hq16">Ecliptic Camera, narrow</a></td><td>Pi HQ (IMX477), 16 mm lens</td><td>SSW, 20&deg; up</td><td>22.4&deg; &times; 16.9&deg;</td><td>19.9&Prime;</td></tr>
+<tr><td><a href="/astro/firstscope">FirstScope</a></td><td>Pi HQ (IMX477), 76 mm f/4 Newtonian, 300 mm</td><td>N, 52&deg; up, on the pole</td><td>1.24&deg; &times; 0.93&deg;</td><td>1.1&Prime;</td></tr>
 </tbody></table></div>
-<div class="scale-cap">Per sensor pixel, from plate solves. Most images on this site are binned 2&times;2, which doubles these figures. For scale, the Moon is about 30&prime; across.</div>"""
+<div class="scale-cap">Per sensor pixel, from plate solves. Most images on this site are binned 2&times;2, which doubles these figures. For scale, the Moon is about 1800&Prime; (30&prime;) across. All four are fixed: the sky turns through the frame.</div>"""
 
 
 def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
