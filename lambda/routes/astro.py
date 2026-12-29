@@ -668,6 +668,8 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
   <title>Astro</title>
   {theme_css_js}
   <style>
+    /* 20% under the site-wide 21px root (Peter 12-29). */
+    :root {{ font-size: 16.8px; }}
     body {{ font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 1rem; }}
     .container {{ max-width: 800px; margin: 0 auto; }}
     h1 {{ text-align: center; font-size: 1.6rem; margin: 1.5rem 0 0.3rem; }}
