@@ -15,7 +15,7 @@ import re
 # them (Peter, 2026-08-28).
 CAMERAS = [
     {
-        "path": "/astro/latest",
+        "path": "/astro/big-picture",
         "title": "The Big Picture",
         "desc": "The newest whole-night fan from each camera: every clear frame of a night placed on one map of the sky round Polaris. Each camera on its own, then all of them together.",
         "status": "live",
@@ -89,7 +89,7 @@ def _card(cam):
 '''
 
 
-# /astro/latest: the newest fan per camera (Peter, 2026-11-23).
+# /astro/big-picture (was /astro/latest): the newest fan per camera (Peter, 2026-11-23).
 # (S3 prefix, title, night-page URL pattern, one-line blurb)
 LATEST_FAN_CAMERAS = [
     ("astrocam", "Astro Camera", "/astro/astrocam/night/{n}",
@@ -104,14 +104,14 @@ LATEST_FAN_CAMERAS = [
 
 
 def _latest_id(title):
-    """Anchor on /astro/latest for a camera's card (the hub's link line uses it)."""
+    """Anchor on /astro/big-picture for a camera's card (the hub's link line uses it)."""
     return re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
 
 
 def latest_links_html():
-    """One compact line of links into /astro/latest, separated by bullets (Peter 12-28)."""
-    links = ['<a href="/astro/latest#all">All 4 cameras</a>'] + [
-        f'<a href="/astro/latest#{_latest_id(t)}">{t.replace(":", "")}</a>'
+    """One compact line of links into /astro/big-picture, separated by bullets (Peter 12-28)."""
+    links = ['<a href="/astro/big-picture#all">All 4 cameras</a>'] + [
+        f'<a href="/astro/big-picture#{_latest_id(t)}">{t.replace(":", "")}</a>'
         for _s, t, _u, _b in LATEST_FAN_CAMERAS]
     links += ['<a href="/astro/notes">Field Notes</a>', '<a href="/astro/transients">Transients</a>']
     return ('<p class="latest-line">' + ' &middot; '.join(links) + '</p>')

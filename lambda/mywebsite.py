@@ -4147,8 +4147,15 @@ def _latest_fan(prefix, look=12):
     return None, None, None
 
 
+def _route_astro_latest_moved(rq):
+    """/astro/latest became /astro/big-picture (Peter 2026-12-30). The
+    browser keeps a #fragment across a redirect, so old #all links land."""
+    return {'statusCode': 301, 'body': '',
+            'headers': {'Location': '/astro/big-picture'}}
+
+
 def _route_astro_latest(rq):
-    """/astro/latest: the newest whole-night fan from each camera, and all together."""
+    """/astro/big-picture: the newest whole-night fan from each camera, and all together."""
     from routes.astro import render_astro_latest, LATEST_FAN_CAMERAS
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(4) as ex:
@@ -6581,7 +6588,8 @@ _ROUTES_EXACT = {
     '/astro': _route_astro,
     '/astro/brightness-history': _route_astro_brightness_history,
     '/astro/project': _route_astro_project,
-    '/astro/latest': _route_astro_latest,
+    '/astro/big-picture': _route_astro_latest,
+    '/astro/latest': _route_astro_latest_moved,
     '/astro/starcam': _route_astro_starcam,
     '/starcam': _route_starcam,
     '/starcam/nights': _route_starcam,
