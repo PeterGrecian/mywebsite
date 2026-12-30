@@ -134,11 +134,11 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
     parts = []
     if together:
         web, full, cap = together
-        parts.append(f'''<section class="card" id="all"><h2>All the cameras together</h2>
+        parts.append(f'''<section class="card" id="all"><h2>Fisheye composite of the 4 cameras</h2>
 {fig(web, full, "every camera's fan on one map of the sky")}
 <p class="cap">{cap}</p></section>''')
     else:
-        parts.append('''<section class="card" id="all"><h2>All the cameras together</h2>
+        parts.append('''<section class="card" id="all"><h2>Fisheye composite of the 4 cameras</h2>
 <p class="cap">Coming: every camera's fan placed on one map of the sky.</p></section>''')
     for title, blurb, night, page, web, full in fans:
         if night:
@@ -154,7 +154,7 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Latest Results</title>
+  <title>4 camera composite</title>
   {theme_css_js}
   <style>
     body {{ font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 1rem; }}
@@ -162,7 +162,7 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
     h1 {{ text-align: center; font-size: 1.6rem; margin: 1.5rem 0 0.3rem; }}
     .subtitle {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.2rem; line-height: 1.5; }}
     .card {{ background: var(--card-bg); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }}
-    .card h2 {{ font-size: 1.05rem; color: var(--accent); margin: 0 0 0.6rem; }}
+    .card h2 {{ font-size: 1.05rem; color: var(--text); margin: 0 0 0.6rem; }}
     .card img {{ width: 100%; height: auto; display: block; border-radius: 8px; }}
     .cap {{ font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin: 0.6rem 0 0; }}
     .cap a, .back a {{ color: var(--accent); text-decoration: none; }}
@@ -171,7 +171,7 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
 </head>
 <body>
   <div class="container">
-    <h1>Latest Results</h1>
+    <h1>4 camera composite</h1>
     <div class="subtitle">Each camera's newest whole-night fan: every clear frame of the night stacked onto one map of the sky. As the sky turns, the camera's view sweeps round Polaris, so the frame's edges draw arcs, and the middle, seen all night, is the deepest.</div>
 {cards}
     <div class="back"><a href="/astro">&larr; Astro</a></div>
