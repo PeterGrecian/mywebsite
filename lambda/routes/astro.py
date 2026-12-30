@@ -495,9 +495,22 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
         if not h.get("reachable", True) and h.get("unreachable_runs", 2) >= 2:
             out.append(f'<p class="sr-warn">{e(h["host"])} cannot be reached, so its '
                        'rows below may be out of date.</p>')
+        # A full Pi SSD stops capture (eclipticam, 12-30): say so from 90%.
+        ssd = h.get("ssd") or {}
+        if isinstance(ssd.get("pct"), (int, float)) and ssd["pct"] >= 90:
+            stops = ssd["pct"] >= 100 or ssd.get("free_gb") == 0
+            out.append(f'<p class="sr-warn">{e(h["host"])} disk {ssd["pct"]:.0f}% full '
+                       f'({ssd.get("free_gb", "?")} GB free)'
+                       f'{", capture stops" if stops else ""}.</p>')
     # Running now, and the next dawn runs.
     act = []
+    # A ship shows as parent + subshell (12-30): one line per job and host.
+    seen = {}
     for j in sitrep.get("running", []):
+        k = (j.get("job"), j.get("host"), j.get("camera"), j.get("night"))
+        if k not in seen or j.get("elapsed_s", 0) > seen[k].get("elapsed_s", 0):
+            seen[k] = j
+    for j in seen.values():
         cam = SITREP_CAMS.get(j.get("camera"), (j.get("camera") or j.get("host", ""),))[0]
         what = _JOB_WORDS.get(j.get("job"), j.get("job", "a job"))
         if j.get("night") and what == "processing night":
@@ -514,6 +527,15 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
             cam = SITREP_CAMS.get(j.get("camera"), (j.get("camera", ""),))[0]
             act.append(f'<li><b>Next:</b> {e(cam)}, tonight\'s frames processed at dawn, '
                        f'about {_london(j["due_utc"]):%H:%M}</li>')
+        elif j.get("job") == "ship-night" and j.get("due_utc"):
+            try:
+                days = ", ".join(_sr_day(n) for n in j.get("nights", []) if n)
+            except (TypeError, ValueError):
+                days = ""
+            act.append(f'<li><b>Next:</b> {e(j.get("host", ""))}, copying '
+                       f'{e(days or "nights")} to bigstore, about '
+                       f'{_london(j["due_utc"]):%a %H:%M}'
+                       f'{": " + e(j["note"]) if j.get("note") else ""}</li>')
     if head:
         out.append(f'<p class="sr-head">{" &middot; ".join(head)}</p>')
     if act:
