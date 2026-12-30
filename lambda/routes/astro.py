@@ -1002,6 +1002,12 @@ NIGHT_NOTES = {
         "A deliberate focus-test night: the lens stepped 1.10 to 1.40 and back "
         "all night to find the sharpest setting. Star sharpness barely changed "
         "across that range (about 1%); the lens is set to 1.25 from 10-10.",
+    ("eclipticam-hq16", "2026-12-29"):
+        "The first night of vertical steering: from 17:09 the camera was tilted "
+        "by its new stepper mount, and its first steered position, solved from "
+        "the stars, was 35&deg; up at azimuth 202&deg;. It captured only from "
+        "17:15 to 22:12 (a work light, then a full disk), and the sky was clear "
+        "only from 22:00. This night's frames are for checking focus.",
 }
 
 # Sky surface brightness from darkest-sky stops (black 64, 60 s equivalent):
