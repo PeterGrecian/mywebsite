@@ -16,7 +16,7 @@ import re
 CAMERAS = [
     {
         "path": "/astro/latest",
-        "title": "Latest Results",
+        "title": "The Big Picture",
         "desc": "The newest whole-night fan from each camera: every clear frame of a night placed on one map of the sky round Polaris. Each camera on its own, then all of them together.",
         "status": "live",
     },
@@ -154,7 +154,7 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>4 camera composite</title>
+  <title>The Big Picture</title>
   {theme_css_js}
   <style>
     body {{ font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 1rem; }}
@@ -171,7 +171,7 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
 </head>
 <body>
   <div class="container">
-    <h1>4 camera composite</h1>
+    <h1>The Big Picture</h1>
     <div class="subtitle">Each camera's newest whole-night fan: every clear frame of the night stacked onto one map of the sky. As the sky turns, the camera's view sweeps round Polaris, so the frame's edges draw arcs, and the middle, seen all night, is the deepest.</div>
 {cards}
     <div class="back"><a href="/astro">&larr; Astro</a></div>
