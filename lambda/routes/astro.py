@@ -90,30 +90,25 @@ def _card(cam):
 
 
 # /astro/big-picture (was /astro/latest): the newest fan per camera (Peter, 2026-11-23).
+# Astro Camera, HQ 16 mm and FirstScope cards removed: none had a fan (Peter, 2026-12-31).
 # (S3 prefix, title, night-page URL pattern, one-line blurb)
 LATEST_FAN_CAMERAS = [
-    ("astrocam", "Astro Camera", "/astro/astrocam/night/{n}",
-     "Camera Module 3 pointed at the pole."),
     ("eclipticam-v3w", "Ecliptic Camera: v3 Wide", "/astro/eclipticam/night/{n}#v3w",
      "Camera Module 3 Wide, looking south along the ecliptic."),
-    ("eclipticam-hq16", "Ecliptic Camera: HQ 16 mm", "/astro/eclipticam/night/{n}#hq16",
-     "HQ Camera with a 16 mm lens: the narrow, deep view."),
-    ("xoverpi", "FirstScope", "/astro/firstscope/night/{n}",
-     "Celestron 76/300 at prime focus, on the pole."),
 ]
 
 
 def _latest_id(title):
-    """Anchor on /astro/big-picture for a camera's card (the hub's link line uses it)."""
+    """Anchor on /astro/big-picture for a camera's card."""
     return re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')
 
 
 def latest_links_html():
-    """One compact line of links into /astro/big-picture, separated by bullets (Peter 12-28)."""
-    links = ['<a href="/astro/big-picture#all">All 4 cameras</a>'] + [
-        f'<a href="/astro/big-picture#{_latest_id(t)}">{t.replace(":", "")}</a>'
-        for _s, t, _u, _b in LATEST_FAN_CAMERAS]
-    links += ['<a href="/astro/notes">Field Notes</a>', '<a href="/astro/transients">Transients</a>']
+    """The hub's one line of links, separated by bullets (Peter 12-28, 12-31)."""
+    links = ['<a href="/astro/big-picture">The 4 Cameras</a>',
+             '<a href="/astro/notes">Field Notes</a>',
+             '<a href="/astro/transients">Transients</a>',
+             '<a href="/astro/project">The Project Explained</a>']
     return ('<p class="latest-line">' + ' &middot; '.join(links) + '</p>')
 
 
@@ -167,10 +162,13 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
     .cap {{ font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin: 0.6rem 0 0; }}
     .cap a, .back a {{ color: var(--accent); text-decoration: none; }}
     .back {{ text-align: center; font-size: 0.8rem; margin: 1.5rem 0; }}
+    .section {{ font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin: 1.6rem 0 0.6rem; }}
+{_SCALE_CSS}
   </style>
 </head>
 <body>
   <div class="container">
+{_CAMERA_SCALE_TABLE}
     <h1>The Big Picture</h1>
     <div class="subtitle">Each camera's newest whole-night fan: every clear frame of the night stacked onto one map of the sky. As the sky turns, the camera's view sweeps round Polaris, so the frame's edges draw arcs, and the middle, seen all night, is the deepest.</div>
 {cards}
@@ -656,6 +654,13 @@ def render_brightness_history(*, theme_css_js, charts_html=""):
 # deliverables mostly use 2x2-binned frames, which doubles the scale. The
 # v3 Wide is gnomonic, so its scale falls from 105" at the centre to about
 # 44" at the edge: one number would be wrong almost everywhere.
+_SCALE_CSS = """    .scale-wrap { overflow-x: auto; background: var(--card-bg); border-radius: 12px; padding: 0.3rem 0.8rem; }
+    .scale { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .scale th { text-align: left; font-weight: 600; color: var(--text-secondary); padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--divider); }
+    .scale td { padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--divider); vertical-align: top; }
+    .scale tr:last-child td { border-bottom: none; }
+    .scale a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .scale-cap { color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin: 0.4rem 0 0.8rem; }"""
 _CAMERA_SCALE_TABLE = """<h2 class="section">The cameras at a glance</h2>
 <div class="scale-wrap"><table class="scale">
 <thead><tr><th>Camera</th><th>Sensor and optics</th><th>Centre points</th><th>Field of view</th><th>Arcsec per pixel</th></tr></thead>
@@ -725,13 +730,7 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
     .spark {{ display: block; width: 100%; height: auto; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
-    .scale-wrap {{ overflow-x: auto; background: var(--card-bg); border-radius: 12px; padding: 0.3rem 0.8rem; }}
-    .scale {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; }}
-    .scale th {{ text-align: left; font-weight: 600; color: var(--text-secondary); padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--divider); }}
-    .scale td {{ padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--divider); vertical-align: top; }}
-    .scale tr:last-child td {{ border-bottom: none; }}
-    .scale a {{ color: var(--accent); text-decoration: none; font-weight: 600; }}
-    .scale-cap {{ color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin: 0.4rem 0 0.8rem; }}
+{_SCALE_CSS}
     .cam-dates {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0.1rem 0 0.2rem; }}
     .latest-line {{ font-size: 0.85rem; color: var(--text-secondary); margin: 0.2rem 0 0.9rem; line-height: 1.6; }}
     .latest-line a {{ color: var(--accent); text-decoration: none; white-space: nowrap; }}
@@ -743,7 +742,7 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
     <h1>Astro</h1>
     <div class="subtitle">Long exposure, wide angle, automated astronomy.</div>
     {latest_links_html()}
-    <p class="intro">Whilst Surbiton is hardly a dystopian concrete jungle, it does have a darkness score of about 18 mag/arcsec&sup2; as I measured it, so patience is very much required to see the astonishing beauty of the night sky. I should have a bumper sticker saying &ldquo;urban astronomers do it all night every night.&rdquo; <a href="/astro/project" style="color: var(--accent);">The project explained</a></p>
+    <p class="intro">Whilst Surbiton is hardly a dystopian concrete jungle, it does have a darkness score of about 18 mag/arcsec&sup2; as I measured it, so patience is very much required to see the astonishing beauty of the night sky. I should have a bumper sticker saying &ldquo;urban astronomers do it all night every night.&rdquo;</p>
 {dark_html}
 {sitrep_html}
 {cards}
