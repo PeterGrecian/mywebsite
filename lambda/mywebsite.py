@@ -4079,6 +4079,30 @@ def _astro_sitrep_inputs():
     return got.get('state/pipeline/sitrep.json'), stops_by_cam, median_by_cam
 
 
+def _route_astro_hardware(rq):
+    """The machines behind the cameras (Peter 2027-01-01)."""
+    from routes.astro import render_astro_hardware
+    return {'statusCode': 200,
+            'body': render_astro_hardware(theme_css_js=THEME_CSS_JS),
+            'headers': {'Content-Type': 'text/html; charset=utf-8'}}
+
+
+# The Pi with two cameras used to have joint pages; each camera has its own
+# now, nights included (Peter 2027-01-01). The joint pages' nights, weeks and
+# months were the wide camera's list, so that is where their old links go.
+_ECLIPTICAM_OLD = re.compile(
+    r'/astro/eclipticam(/night/\d{4}-\d{2}-\d{2}(?:/player)?'
+    r'|/week/\d{4}-\d{2}-\d{2}|/month/\d{4}-\d{2}|/all|/nights|/dark|/results)?/?$')
+
+
+def _route_astro_eclipticam_moved(rq):
+    rest = _ECLIPTICAM_OLD.search(rq.route).group(1)
+    if rest == '/results':
+        rest = ''
+    to = '/astro#cameras' if rest is None else f'/astro/eclipticam/v3w{rest}'
+    return {'statusCode': 302, 'body': '', 'headers': {'Location': to}}
+
+
 def _route_astro_brightness_history(rq):
     """The long darkness charts, moved off the hub to their own page (Peter 12-28)."""
     from routes.astro import brightness_history_charts, render_brightness_history
@@ -4579,9 +4603,9 @@ def _route_x54(rq):
     headers, fav, start_time = rq.headers, rq.fav, rq.start_time
     html = ''
     m = re.search(
-        r'/astro/(astrocam|canon|firstscope|eclipticam(?:-v1|-v3w)?)/night/(\d{4}-\d{2}-\d{2})/player/?$',
+        r'/astro/(astrocam|canon|firstscope|eclipticam(?:-v1|-v3w|/v3w|/hq16|/v1))/night/(\d{4}-\d{2}-\d{2})/player/?$',
         path)
-    camera, night = m.group(1), m.group(2)
+    camera, night = m.group(1).replace('/', '-'), m.group(2)
     # The night PAGE is addressed by the logical camera ('eclipticam') and
     # links here with that same name, but S3 was split by the
     # unify-cameras change into PHYSICAL prefixes (eclipticam-v3w /
@@ -4595,7 +4619,6 @@ def _route_x54(rq):
         'astrocam': ['astrocam'],
         'canon': ['canon'],
         'firstscope': ['xoverpi'],
-        'eclipticam': ['eclipticam-v3w', 'eclipticam-v1'],
     }.get(camera, [camera])
     try:
         s3 = s3_client()
@@ -4653,7 +4676,7 @@ def _route_x55(rq):
     html = ''
     import json as _json
     m = re.search(
-        r'/astro/(astrocam|eclipticam|canon|firstscope)'
+        r'/astro/(astrocam|eclipticam/(?:v3w|hq16|v1)|canon|firstscope)'
         r'(?:/night/(\d{4}-\d{2}-\d{2})'
         r'|/week/(\d{4}-\d{2}-\d{2})'
         r'|/month/(\d{4}-\d{2})'
@@ -4662,13 +4685,19 @@ def _route_x55(rq):
         r'|(/dark)'
         r'|/results)?/?$',
         path)
-    camera, night = m.group(1), m.group(2)
+    # The wide camera keeps the key 'eclipticam': its manifest, magnitudes and
+    # captions are filed under that name.
+    camera = {'eclipticam/v3w': 'eclipticam', 'eclipticam/hq16': 'eclipticam-hq16',
+              'eclipticam/v1': 'eclipticam-v1'}.get(m.group(1), m.group(1))
+    night = m.group(2)
     want_week, want_month = m.group(3), m.group(4)
     want_all = m.group(5) is not None
     want_index = m.group(6) is not None
     want_dark = m.group(7) is not None
     is_calendar = night is None  # /astro/<cam> alone -> calendar of nights
-    titles = {'astrocam': 'Astro Camera', 'eclipticam': 'Ecliptic Camera',
+    titles = {'astrocam': 'Astro Camera', 'eclipticam': 'Ecliptic Camera, wide',
+              'eclipticam-hq16': 'Ecliptic Camera, narrow',
+              'eclipticam-v1': 'Ecliptic Camera, v1 (retired)',
               'canon': 'EOS Camera', 'firstscope': 'FirstScope'}
     # unify-cameras split: each section is now its own top-level S3
     # camera prefix (eclipticam-v3w / eclipticam-v1) with UN-prefixed
@@ -4679,9 +4708,9 @@ def _route_x55(rq):
         'canon': [('canon', None)],
         # The page is named for the telescope, S3 for the camera's config.
         'firstscope': [('xoverpi', None)],
-        'eclipticam': [('eclipticam-v3w', 'IMX708 Wide (v3w)'),
-                       ('eclipticam-hq16', 'IMX477 + 16 mm (HQ16)'),
-                       ('eclipticam-v1', 'OV5647 (v1)')],
+        'eclipticam': [('eclipticam-v3w', None)],
+        'eclipticam-hq16': [('eclipticam-hq16', None)],
+        'eclipticam-v1': [('eclipticam-v1', None)],
     }[camera]
     # The camera whose nights drive the calendar + thumbnails (the
     # night camera for eclipticam).
@@ -4769,6 +4798,8 @@ def _route_x55(rq):
                 for n in selected:
                     entry = by_night[n]
                     tk = entry.get('thumb_key')
+                    if tk and tk.startswith('eclipticam-v1/'):
+                        tk = None  # the retired v1's picture, not this camera's
                     if tk and camera == 'eclipticam' and tk.endswith('/thumb.jpg'):
                         tk = tk[:-9] + 'max.jpg'
                     thumb_url = (get_presigned_url(tk, bucket=ASTRO_BUCKET)
@@ -4794,7 +4825,8 @@ def _route_x55(rq):
                 nights = list_all_nights()
                 if not nights:
                     from routes.astro import render_astro_stub, render_eclipticam_subnav
-                    subnav = render_eclipticam_subnav("overview") if camera == "eclipticam" else None
+                    subnav = (render_eclipticam_subnav("")
+                              if camera.startswith("eclipticam") else None)
                     return {
                         'statusCode': 200,
                         'body': render_astro_stub(
@@ -4941,6 +4973,18 @@ def _route_x55(rq):
         except Exception:
             nights = list_all_nights()
 
+        # The rig's other cameras that saw this night, for the links across.
+        same_night = []
+        if camera.startswith('eclipticam'):
+            for cam, label in (('eclipticam', 'Wide camera'),
+                               ('eclipticam-hq16', 'Narrow camera'),
+                               ('eclipticam-v1', 'v1 camera')):
+                pfx = 'eclipticam-v3w' if cam == 'eclipticam' else cam
+                if cam == camera or s3.list_objects_v2(
+                        Bucket=ASTRO_BUCKET, Prefix=f'{pfx}/nights/{night}/',
+                        MaxKeys=1).get('Contents'):
+                    same_night.append((cam, label))
+
         # One section per camera prefix; each has its own listing with
         # un-prefixed filenames (post unify-cameras split).
         sections = []
@@ -4959,7 +5003,9 @@ def _route_x55(rq):
                     anchor = summary.get('anchor') or {}
                     if 'stops' in anchor and anchor['stops'] is not None:
                         summary['stops'] = _rebase_stops(
-                            s3_cam if s3_cam in ASTRO_BLACK else camera,
+                            s3_cam if s3_cam in ASTRO_BLACK else
+                            # the v1's stops have always been shown this way
+                            ('eclipticam' if camera == 'eclipticam-v1' else camera),
                             anchor['stops'], anchor)
                     elif 'per_s' in anchor:
                         import math as _math
@@ -5042,7 +5088,7 @@ def _route_x55(rq):
         'body': render_astro_camera_page(
             theme_css_js=THEME_CSS_JS, title=titles[camera],
             camera=camera, night=night, sections=sections,
-            nights=nights, is_dashboard=False),
+            nights=nights, is_dashboard=False, same_night=same_night),
         'headers': {'Content-Type': 'text/html; charset=utf-8'}}
 
 
@@ -5103,7 +5149,9 @@ def _route_eclipticam_subpage(rq):
                 entry = by_night.get(n) or {}
                 thumb_url = None
                 tk = entry.get('thumb_key')
-                if tk:
+                # The joint manifest fell back to the v1's picture on a few
+                # nights; that is not this camera's.
+                if tk and not tk.startswith('eclipticam-v1/'):
                     try:
                         thumb_url = get_presigned_url(tk, bucket=ASTRO_BUCKET)
                     except Exception:
@@ -5124,7 +5172,7 @@ def _route_eclipticam_subpage(rq):
 
         html = render_eclipticam_v3w_page(
             theme_css_js=THEME_CSS_JS,
-            title='Ecliptic Camera: v3w Wide View · Peter Grecian',
+            title='Ecliptic Camera, wide · Peter Grecian',
             nights_with_meta=nights_meta,
             comparison_url=comparison_url,
             combined_brightness_url=combined_url,
@@ -5143,15 +5191,19 @@ def _route_eclipticam_subpage(rq):
         except Exception:
             pass
 
+        window_label, weeks, months = '', (), ()
         nights_meta = []
         try:
             manifest_obj = s3.get_object(
                 Bucket=ASTRO_BUCKET, Key='eclipticam-hq16/index.json')
             manifest = _json.loads(
                 manifest_obj['Body'].read().decode('utf-8'))
-            for entry in manifest.get('nights', []):
-                if not entry.get('night'):
-                    continue
+            by_night = {e['night']: e for e in manifest.get('nights', [])
+                        if e.get('night')}
+            selected, window_label, weeks, months = astro_calendar_window(
+                sorted(by_night, reverse=True), show_all=False)
+            for n in selected:
+                entry = by_night[n]
                 thumb_url = None
                 if entry.get('thumb_key'):
                     try:
@@ -5176,9 +5228,12 @@ def _route_eclipticam_subpage(rq):
 
         html = render_eclipticam_hq16_page(
             theme_css_js=THEME_CSS_JS,
-            title='Ecliptic Camera: HQ16 Narrow View · Peter Grecian',
+            title='Ecliptic Camera, narrow · Peter Grecian',
             first_light_url=first_light_url,
-            nights_with_meta=nights_meta)
+            nights_with_meta=nights_meta,
+            window_label=window_label,
+            weeks=weeks,
+            months=months)
         return {'statusCode': 200,
                 'body': html,
                 'headers': {'Content-Type': 'text/html; charset=utf-8'}}
@@ -6587,6 +6642,7 @@ _ROUTES_EXACT = {
     '/springcam': _route_springcam,
     '/astro': _route_astro,
     '/astro/brightness-history': _route_astro_brightness_history,
+    '/astro/hardware': _route_astro_hardware,
     '/astro/project': _route_astro_project,
     '/astro/big-picture': _route_astro_latest,
     '/astro/latest': _route_astro_latest_moved,
@@ -6637,8 +6693,9 @@ _ROUTES_PATTERN = [
     (_PRED, lambda route: re.search(r'/astro/storage(/\d{4}-\d{2})?/?$', route), _route_x51),
     (_PRED, lambda route: re.search(r'/astro/disks/?$', route), _route_x52),
     (_PRED, lambda route: re.search(r'/astro/eclipticam/(v3w|hq16|history)/?$', route), _route_eclipticam_subpage),
-    (_PRED, lambda route: re.search( r'/astro/(astrocam|canon|firstscope|eclipticam(?:-v1|-v3w)?)/night/(\d{4}-\d{2}-\d{2})/player/?$', route), _route_x54),
-    (_PRED, lambda route: re.search(r'/astro/(astrocam|eclipticam|canon|firstscope)' r'(?:/night/\d{4}-\d{2}-\d{2}|/week/\d{4}-\d{2}-\d{2}' r'|/results|/month/\d{4}-\d{2}|/all|/nights|/dark)?/?$', route), _route_x55),
+    (_PRED, lambda route: _ECLIPTICAM_OLD.search(route), _route_astro_eclipticam_moved),
+    (_PRED, lambda route: re.search( r'/astro/(astrocam|canon|firstscope|eclipticam(?:-v1|-v3w|/v3w|/hq16|/v1))/night/(\d{4}-\d{2}-\d{2})/player/?$', route), _route_x54),
+    (_PRED, lambda route: re.search(r'/astro/(astrocam|eclipticam/(?:v3w|hq16|v1)|canon|firstscope)' r'(?:/night/\d{4}-\d{2}-\d{2}|/week/\d{4}-\d{2}-\d{2}' r'|/results|/month/\d{4}-\d{2}|/all|/nights|/dark)?/?$', route), _route_x55),
     (_PREFIX, '/starcam/night/', _route_starcam_night),
     (_PREFIX, '/starcam/gallery', _route_starcam_gallery),
     (_PREFIX, '/starcam/videos', _route_starcam_videos),
@@ -6714,7 +6771,10 @@ def _resolve_route(route):
 # grid of thumbnails, or forgot it. A page that already draws its own top
 # backlink is left alone.
 _HOME_ROUTES = frozenset({'', '/', '/contents'})
-_BACKLINK_LABELS = {'/': 'Home', '/astro': 'Astro', '/astro/eclipticam': 'Eclipticam',
+_BACKLINK_LABELS = {'/': 'Home', '/astro': 'Astro',
+                    '/astro/eclipticam/v3w': 'Wide camera',
+                    '/astro/eclipticam/hq16': 'Narrow camera',
+                    '/astro/eclipticam/v1': 'v1 camera',
                     '/my-contents': 'My contents'}
 _BACKLINK_HTML = ('<nav class="site-back" style="font-family:var(--font,sans-serif);'
                   'font-size:0.85rem;padding:0.6rem 1rem 0;text-align:left;">'
@@ -6741,6 +6801,10 @@ def _body_start(body):
 _FIRST_LINK_TEXT = re.compile(r'<a\b[^>]*>\s*([^<]{0,12})', re.I)
 
 
+# Routes that only redirect: never a backlink's target.
+_REDIRECT_ONLY = frozenset({'/astro/eclipticam'})
+
+
 def _parent_route(route):
     """The nearest ancestor path that is itself a page; '/' at the top.
 
@@ -6752,6 +6816,8 @@ def _parent_route(route):
     while len(parts) > 2:
         parts.pop()
         candidate = '/'.join(parts)
+        if candidate in _REDIRECT_ONLY:
+            continue
         if _resolve_route(candidate) is not None:
             return candidate
     return '/'
@@ -6794,6 +6860,19 @@ def _with_backlink(route, response, private=False):
 _HEAD_OPEN = re.compile(r'<head\b[^>]*>', re.I)
 
 
+# One text size for /astro and everything under it: 0.85rem of a 16.8px root,
+# the size of the hub's intro (Peter 2027-01-01). Headings stay larger. New
+# text rules in routes/astro*.py should say 0.85rem or nothing.
+_ASTRO_TEXT_CSS = ('<style>:root{font-size:16.8px}body{font-size:0.85rem}'
+                   ':where(button,select,input,textarea){font-size:inherit}'
+                   # The night player is shared with /skycam (21px root), so its
+                   # text is set here, and its phone buttons stay 44px tall.
+                   '.filename,.time,.help,.controls.compact button,'
+                   '.marker::after{font-size:0.85rem}'
+                   '@media (max-width:700px){.controls:not(.compact) button,'
+                   '.controls:not(.compact) select{min-height:44px}}</style>')
+
+
 def _with_app_manifest(route, response):
     """Link a section's app manifest into the head of its HTML pages."""
     section = _app_section_of(route)
@@ -6810,7 +6889,11 @@ def _with_app_manifest(route, response):
     tags = (f'<link rel="manifest" href="{section}/{_app_manifest_leaf(_APP_SECTIONS[section])}">'
             f'<meta name="theme-color" content="{_APP_THEME}">'
             f'<link rel="apple-touch-icon" href="{section}/app-icon-192.png">')
-    return {**response, 'body': body[:m.end()] + tags + body[m.end():]}
+    body = body[:m.end()] + tags + body[m.end():]
+    if section == '/astro':
+        # Last in the head, so it wins over the site-wide 21px root.
+        body = body.replace('</head>', _ASTRO_TEXT_CSS + '</head>', 1)
+    return {**response, 'body': body}
 
 
 def _route_of(event):

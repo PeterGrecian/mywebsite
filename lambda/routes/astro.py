@@ -13,29 +13,11 @@ import re
 # Transients sits between the live cameras and the historical ones because it
 # is fed by the live cameras and is the page's most-visited destination after
 # them (Peter, 2026-08-28).
-CAMERAS = [
+HUB_TOP = [
     {
         "path": "/astro/big-picture",
         "title": "The Big Picture",
-        "desc": "The newest whole-night fan from each camera: every clear frame of a night placed on one map of the sky round Polaris. Each camera on its own, then all of them together.",
-        "status": "live",
-    },
-    {
-        "path": "/astro/astrocam",
-        "title": "Astro Camera",
-        "desc": "Pi 4 + Camera Module 3 (IMX708). Nightly star-trail and pole-derotated stacks with hot/cold pixel masking.",
-        "status": "live",
-    },
-    {
-        "path": "/astro/firstscope",
-        "title": "FirstScope",
-        "desc": "Celestron 76/300 tabletop Newtonian at prime focus: pointed at the pole, no tracking, frames de-rotated and stacked afterwards.",
-        "status": "live",
-    },
-    {
-        "path": "/astro/eclipticam",
-        "title": "Ecliptic Camera",
-        "desc": "Pi with a Camera Module 3 Wide (IMX708 Wide) and an HQ Camera (16 mm lens) along the ecliptic: wide-field monitoring and narrow-field deep views.",
+        "desc": "Whole nights on one map of the sky: every clear frame of a night, placed round Polaris. All four cameras together, then the newest night from the Ecliptic Camera.",
         "status": "live",
     },
 ]
@@ -54,6 +36,12 @@ COLLECTIONS = [
         "path": "/astro/transients",
         "title": "Transients",
         "desc": "Curated one-off captures: meteors and fireballs, lightning, aircraft, satellites, odd frames caught mid-inspection, and daylight test shots.",
+        "status": "live",
+    },
+    {
+        "path": "/astro/hardware",
+        "title": "Hardware and Software for the Overly Curious",
+        "desc": "What the cameras run on: three Raspberry Pis, two networks, some laptops, a phone and a 6 TB disk, and the software I use to focus, point and process.",
         "status": "live",
     },
 ]
@@ -79,6 +67,20 @@ HISTORICAL = [
 ]
 
 
+# Where a camera's pages live. The eclipticam Pi carries two cameras (and
+# carried the v1), and each has pages of its own, nights included (Peter
+# 2027-01-01). "eclipticam" alone, in old notes and in the manifest's name,
+# has always meant the wide one.
+_CAMERA_PATHS = {"eclipticam": "eclipticam/v3w", "eclipticam-v3w": "eclipticam/v3w",
+                 "eclipticam-hq16": "eclipticam/hq16", "eclipticam-v1": "eclipticam/v1",
+                 "xoverpi": "firstscope"}
+
+
+def camera_path(camera):
+    """'eclipticam-hq16' -> 'eclipticam/hq16', for /astro/<path>/night/..."""
+    return _CAMERA_PATHS.get(camera, camera)
+
+
 def _card(cam):
     badge = "" if cam["status"] == "live" else '<span class="badge">coming soon</span>'
     dates = f'  <div class="cam-dates">{cam["dates"]}</div>\n' if cam.get("dates") else ""
@@ -93,7 +95,7 @@ def _card(cam):
 # Astro Camera, HQ 16 mm and FirstScope cards removed: none had a fan (Peter, 2026-12-31).
 # (S3 prefix, title, night-page URL pattern, one-line blurb)
 LATEST_FAN_CAMERAS = [
-    ("eclipticam-v3w", "Ecliptic Camera: v3 Wide", "/astro/eclipticam/night/{n}#v3w",
+    ("eclipticam-v3w", "Ecliptic Camera, wide", "/astro/eclipticam/v3w/night/{n}",
      "Camera Module 3 Wide, looking south along the ecliptic."),
 ]
 
@@ -108,7 +110,8 @@ def latest_links_html():
     links = ['<a href="/astro/big-picture">The 4 Cameras</a>',
              '<a href="/astro/notes">Field Notes</a>',
              '<a href="/astro/transients">Transients</a>',
-             '<a href="/astro/project">The Project Explained</a>']
+             '<a href="/astro/project">The Project Explained</a>',
+             '<a href="/astro/brightness-history">Brightness History</a>']
     return ('<p class="latest-line">' + ' &middot; '.join(links) + '</p>')
 
 
@@ -161,16 +164,16 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
     .card img {{ width: 100%; height: auto; display: block; border-radius: 8px; }}
     .cap {{ font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; margin: 0.6rem 0 0; }}
     .cap a, .back a {{ color: var(--accent); text-decoration: none; }}
-    .back {{ text-align: center; font-size: 0.8rem; margin: 1.5rem 0; }}
-    .section {{ font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin: 1.6rem 0 0.6rem; }}
+    .back {{ text-align: center; font-size: 0.85rem; margin: 1.5rem 0; }}
+    .section {{ font-size: 1.3rem; font-weight: 600; color: var(--text-secondary); margin: 1.6rem 0 0.6rem; }}
 {_SCALE_CSS}
   </style>
 </head>
 <body>
   <div class="container">
-{_CAMERA_SCALE_TABLE}
+{_camera_scale_table()}
     <h1>The Big Picture</h1>
-    <div class="subtitle">Each camera's newest whole-night fan: every clear frame of the night stacked onto one map of the sky. As the sky turns, the camera's view sweeps round Polaris, so the frame's edges draw arcs, and the middle, seen all night, is the deepest.</div>
+    <div class="subtitle">Whole nights on one map of the sky: all four cameras together, then the newest night from the Ecliptic Camera. Every clear frame of a night is stacked onto the map. As the sky turns, a camera's view sweeps round Polaris, so the frame's edges draw arcs, and the middle, seen all night, is the deepest.</div>
 {cards}
     <div class="back"><a href="/astro">&larr; Astro</a></div>
   </div>
@@ -183,8 +186,8 @@ def render_astro_latest(*, theme_css_js, fans, together=None):
 SITREP_CAMS = {
     "astrocam": ("Astro Camera", "/astro/astrocam"),
     "xoverpi": ("FirstScope", "/astro/firstscope"),
-    "eclipticam-v3w": ("Ecliptic Camera, wide", "/astro/eclipticam"),
-    "eclipticam-hq16": ("Ecliptic Camera, HQ 16 mm", "/astro/eclipticam"),
+    "eclipticam-v3w": ("Ecliptic Camera, wide", "/astro/eclipticam/v3w"),
+    "eclipticam-hq16": ("Ecliptic Camera, narrow", "/astro/eclipticam/hq16"),
 }
 # Where each camera's per-night darkness (index.json "stops") lives.
 SITREP_INDEX = {
@@ -220,6 +223,58 @@ def _sr_day(night):
 def _hours(seconds):
     h = seconds / 3600
     return f"{h:.0f} h" if h >= 1 else f"{seconds / 60:.0f} min"
+
+
+def _eta_text(r, now_utc, stale=False):
+    """'ready about 11:02' for an unfinished run, or '' if the reporter gives
+    no estimate. A rough one (3 to 32 min out, 12-31), hence 'about'. A past
+    ETA is normal, as sitrep.json is up to 15 min old; a stale file's is not
+    worth repeating."""
+    if stale:
+        return ""
+    try:
+        if r.get("eta_utc"):
+            t = _london(r["eta_utc"])
+            return "any minute" if t <= now_utc else f"ready about {t:%H:%M}"
+    except (TypeError, ValueError, AttributeError):
+        return ""
+    return "taking longer than usual" if r.get("eta_note") else ""
+
+
+def _queued_lines(queued, now_utc, stale=False):
+    """What happens next, in order: one dawn line for all the cameras, the
+    copy from eclipticam, then what waits for that copy (Peter 2027-01-01)."""
+    e = html.escape
+    name = lambda j: SITREP_CAMS.get(j.get("camera"), (j.get("camera") or "",))[0]
+    dawn, dawn_nights = {}, set()
+    for j in queued:
+        if j.get("job") == "dawn-publish" and j.get("due_utc"):
+            dawn.setdefault(f'{_london(j["due_utc"]):%H:%M}', []).append(j)
+            dawn_nights.add(j.get("night"))
+    out = []
+    for at, jobs in sorted(dawn.items()):
+        etas = [(name(j), _eta_text(j, now_utc, stale)) for j in jobs]
+        # "ready" is said once, by the first camera.
+        bits = [f"{n} {t if i == 0 else t.replace('ready ', '', 1)}"
+                for i, (n, t) in enumerate((n, t) for n, t in etas if t)]
+        out.append(f"Dawn {at}, capture completed, processing started."
+                   + (f' {"; ".join(bits)}.' if bits else ""))
+    for j in queued:
+        if j.get("job") == "ship-night" and j.get("due_utc"):
+            # Tonight's copy needs no date; an older night still waiting does.
+            old = [n for n in j.get("nights") or [] if n and n not in dawn_nights]
+            try:
+                days = ", ".join(_sr_day(n) for n in old)
+            except (TypeError, ValueError):
+                days = ""
+            out.append(f'about {_london(j["due_utc"]):%H:%M}, {j.get("host", "")}\'s frames '
+                       f'{"from " + days + " " if days else ""}copied to muppet'
+                       f'{": " + j["note"] if j.get("note") else ""}.')
+    for j in queued:
+        if j.get("job") == "after-ship-publish":
+            eta = _eta_text(j, now_utc, stale)
+            out.append(f'then {name(j)} processed on muppet{", " + eta if eta else ""}.')
+    return [f"<li><b>Queued:</b> {e(t)}</li>" for t in out]
 
 
 def sitrep_nights(now_utc, n=SITREP_NIGHTS):
@@ -480,10 +535,12 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
     gen = sitrep.get("generated_utc")
     out = ['<h2 class="section">Sitrep</h2>']
     head = []
+    stale = False
     if gen:
         age = (now_utc - datetime.fromisoformat(gen.replace("Z", "+00:00"))).total_seconds()
         head.append(f'Pipeline status at {_london(gen):%H:%M}')
-        if age > 3600:
+        stale = age > 3600
+        if stale:
             out.append(f'<p class="sr-warn">The pipeline status is {_hours(age)} old: '
                        'its reporter may have stopped.</p>')
     for h in sitrep.get("hosts", []):
@@ -518,22 +575,10 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
                 what += f" {_sr_day(j['night'])}"
             except (TypeError, ValueError):
                 pass
+        eta = _eta_text(j, now_utc, stale)
         act.append(f'<li><b>Running:</b> {e(cam)}, {e(what)} '
-                   f'({_hours(j.get("elapsed_s", 0))} so far)</li>')
-    for j in sitrep.get("queued", []):
-        if j.get("job") == "dawn-publish" and j.get("due_utc"):
-            cam = SITREP_CAMS.get(j.get("camera"), (j.get("camera", ""),))[0]
-            act.append(f'<li><b>Next:</b> {e(cam)}, tonight\'s frames processed at dawn, '
-                       f'about {_london(j["due_utc"]):%H:%M}</li>')
-        elif j.get("job") == "ship-night" and j.get("due_utc"):
-            try:
-                days = ", ".join(_sr_day(n) for n in j.get("nights", []) if n)
-            except (TypeError, ValueError):
-                days = ""
-            act.append(f'<li><b>Next:</b> {e(j.get("host", ""))}, copying '
-                       f'{e(days or "nights")} to bigstore, about '
-                       f'{_london(j["due_utc"]):%a %H:%M}'
-                       f'{": " + e(j["note"]) if j.get("note") else ""}</li>')
+                   f'({_hours(j.get("elapsed_s", 0))} so far{", " + eta if eta else ""})</li>')
+    act += _queued_lines(sitrep.get("queued", []), now_utc, stale)
     if head:
         out.append(f'<p class="sr-head">{" &middot; ".join(head)}</p>')
     if act:
@@ -554,6 +599,7 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
         # Brightness is published before the images (astro-pipeline 12-21),
         # so a night still processing can already have its number: show it.
         early = st in ("queued", "running") and stops.get(last) is not None
+        eta = _eta_text(r, now_utc, stale) if st in ("queued", "running") else ""
         if st == "ok" or early:
             bits = [r["sky"]] if st == "ok" and r.get("sky") not in (None, "unknown") else []
             if stops.get(last) is not None:
@@ -563,9 +609,17 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
                     bits.append(f"{ms:.1f} mag/arcsec\u00b2")
             if early:
                 bits.append("images still processing")
+                if eta:
+                    bits.append(eta)
+            elif r.get("ended_utc"):
+                try:
+                    bits.append(f"done {_london(r['ended_utc']):%H:%M}")
+                except (TypeError, ValueError, AttributeError):
+                    pass
             line, cls = e(", ".join(bits) or "done"), ""
         elif st in ("queued", "running"):
-            line, cls = e("still processing" if st == "running" else "waiting to be processed"), ""
+            line = "still processing" if st == "running" else "waiting to be processed"
+            line, cls = e(line + (", " + eta if eta else "")), ""
         else:
             line, cls = e(st + (": " + r["reason"] if r.get("reason") else "")), " sr-bad"
         ok = [d for d in nights if (rows.get(d) or {}).get("status") == "ok"
@@ -578,8 +632,6 @@ def render_sitrep(sitrep, stops_by_cam, now_utc, median_by_cam=None):
                          f'<span class="sr-last{cls}">{line}</span></a>')
     out.append(f'<p class="sr-head" style="margin-top:0.6rem">Last night ({_sr_day(last)}):</p>')
     out.append(f'<div class="sr-rows">{"".join(rows_html)}</div>')
-    # The long charts live on their own page now (Peter 12-28).
-    out.append('<p class="sr-more"><a href="/astro/brightness-history">Brightness History &rarr;</a> how dark the sky was night by night, the last 12 weeks and the 12 before</p>')
     return "".join(out)
 
 
@@ -631,8 +683,8 @@ def render_brightness_history(*, theme_css_js, charts_html=""):
     .sr-warn {{ color: var(--warning); font-size: 0.85rem; }}
     .sr-chart {{ margin-bottom: 1.5rem; }}
     .sr-svg {{ display: block; width: 100%; height: auto; border-radius: 12px; }}
-    .sr-cap {{ color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin-top: 0.3rem; }}
-    .footer {{ text-align: center; color: var(--text-secondary); font-size: 0.75rem; margin: 2rem 0 1rem; }}
+    .sr-cap {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.4; margin-top: 0.3rem; }}
+    .footer {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin: 2rem 0 1rem; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
   </style>
 </head>
@@ -660,21 +712,155 @@ _SCALE_CSS = """    .scale-wrap { overflow-x: auto; background: var(--card-bg); 
     .scale td { padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--divider); vertical-align: top; }
     .scale tr:last-child td { border-bottom: none; }
     .scale a { color: var(--accent); text-decoration: none; font-weight: 600; }
-    .scale-cap { color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin: 0.4rem 0 0.8rem; }"""
-_CAMERA_SCALE_TABLE = """<h2 class="section">The cameras at a glance</h2>
-<div class="scale-wrap"><table class="scale">
-<thead><tr><th>Camera</th><th>Sensor and optics</th><th>Centre points</th><th>Field of view</th><th>Arcsec per pixel</th></tr></thead>
-<tbody>
-<tr><td><a href="/astro/astrocam">Astro Camera</a></td><td>Pi Camera Module 3 (IMX708)</td><td>NNE, 55&deg; up, near the pole</td><td>75&deg; &times; 42&deg;</td><td>59&Prime;</td></tr>
-<tr><td><a href="/astro/eclipticam/v3w">Ecliptic Camera, wide</a></td><td>Pi Camera Module 3 Wide (IMX708)</td><td>SSW, 31&deg; up</td><td>99&deg; &times; 67&deg;</td><td>105&Prime; at centre, ~44&Prime; at edge</td></tr>
-<tr><td><a href="/astro/eclipticam/hq16">Ecliptic Camera, narrow</a></td><td>Pi HQ (IMX477), 16 mm lens</td><td>SSW, 20&deg; up</td><td>22.4&deg; &times; 16.9&deg;</td><td>19.9&Prime;</td></tr>
-<tr><td><a href="/astro/firstscope">FirstScope</a></td><td>Pi HQ (IMX477), 76 mm f/4 Newtonian, 300 mm</td><td>N, 52&deg; up, on the pole</td><td>1.24&deg; &times; 0.93&deg;</td><td>1.1&Prime;</td></tr>
-</tbody></table></div>
-<div class="scale-cap">Per sensor pixel, from plate solves. Most images on this site are binned 2&times;2, which doubles these figures. For scale: the Moon is about 1800&Prime; (30&prime;) across; Jupiter&rsquo;s four big moons swing out to about 140&Prime; (Io) to 620&Prime; (Callisto) from the planet; Mars&rsquo;s moons stay within about 30&Prime; (Phobos) and 80&Prime; (Deimos) of Mars, at best; Polaris A and B are 18&Prime; apart. All four cameras are fixed: the sky turns through the frame.</div>"""
+    .scale-cap { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.4; margin: 0.4rem 0 0.8rem; }"""
+# One source for the hub's camera cards and The Big Picture's table, in pairs
+# by the way they face (Peter 2027-01-01). No sensor codes, at his request.
+# (path, name, what it does, sensor and optics, centre points, field, arcsec/pixel)
+CAMERA_PAIRS = [
+    ("Facing north", [
+        ("/astro/astrocam", "Astro Camera",
+         "Nightly star-trail and pole-derotated stacks with hot/cold pixel masking.",
+         "Pi Camera Module 3", "NNE, 55&deg; up, near the pole",
+         "75&deg; &times; 42&deg;", "59&Prime;"),
+        ("/astro/firstscope", "FirstScope",
+         "Celestron tabletop telescope at prime focus: no tracking, frames de-rotated and stacked afterwards.",
+         "Pi HQ, 76 mm f/4 Newtonian, 300 mm", "N, 52&deg; up, on the pole",
+         "1.24&deg; &times; 0.93&deg;", "1.1&Prime;"),
+    ]),
+    ("Facing south", [
+        ("/astro/eclipticam/v3w", "Ecliptic Camera, wide",
+         "Wide-field monitoring along the ecliptic.",
+         "Pi Camera Module 3 Wide", "SSW, 31&deg; up",
+         "99&deg; &times; 67&deg;", "105&Prime; at centre, ~44&Prime; at edge"),
+        ("/astro/eclipticam/hq16", "Ecliptic Camera, narrow",
+         "Narrow-field deep views along the ecliptic.",
+         "Pi HQ, 16 mm lens", "SSW, 20&deg; up",
+         "22.4&deg; &times; 16.9&deg;", "19.9&Prime;"),
+    ]),
+]
+_SCALE_CAP = """<div class="scale-cap">Per sensor pixel, from plate solves. Most images on this site are binned 2&times;2, which doubles these figures. For scale: the Moon is about 1800&Prime; (30&prime;) across; Jupiter&rsquo;s four big moons swing out to about 140&Prime; (Io) to 620&Prime; (Callisto) from the planet; Mars&rsquo;s moons stay within about 30&Prime; (Phobos) and 80&Prime; (Deimos) of Mars, at best; Polaris A and B are 18&Prime; apart. All four cameras are fixed: the sky turns through the frame.</div>"""
+
+
+def _camera_cards():
+    """The hub's four camera cards, two facing north and two facing south."""
+    out = []
+    for facing, cams in CAMERA_PAIRS:
+        anchor = "" if out else ' id="cameras"'
+        out.append(f'<h2 class="section"{anchor}>{facing}</h2>\n<div class="cam-pair">')
+        for path, name, desc, optics, points, field, scale in cams:
+            specs = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in (
+                ("Camera", optics), ("Points", points), ("Field", field), ("Per pixel", scale)))
+            out.append(f'''<a class="cam-card" href="{path}">
+  <div class="cam-title">{name}</div>
+  <p class="cam-desc">{desc}</p>
+  <dl class="cam-spec">{specs}</dl>
+</a>''')
+        out.append("</div>")
+    return "\n".join(out) + "\n" + _SCALE_CAP
+
+
+def _camera_scale_table():
+    rows = []
+    for facing, cams in CAMERA_PAIRS:
+        rows.append(f'<tr><th colspan="5">{facing}</th></tr>')
+        rows += [f'<tr><td><a href="{path}">{name}</a></td><td>{optics}</td><td>{points}</td>'
+                 f'<td>{field}</td><td>{scale}</td></tr>'
+                 for path, name, _desc, optics, points, field, scale in cams]
+    return ('<h2 class="section">The cameras at a glance</h2>\n'
+            '<div class="scale-wrap"><table class="scale">\n<thead><tr><th>Camera</th>'
+            '<th>Sensor and optics</th><th>Centre points</th><th>Field of view</th>'
+            '<th>Arcsec per pixel</th></tr></thead>\n<tbody>\n' + "\n".join(rows)
+            + '\n</tbody></table></div>\n' + _SCALE_CAP)
+
+
+# /astro/hardware (Peter 2027-01-01). Facts from the fleet registry, the hosts
+# themselves and the capture notes on that date; no addresses, on purpose.
+_HW_PIS = [
+    ("astrocam", "Raspberry Pi 4, 1 GB", '<a href="/astro/astrocam">Astro Camera</a>',
+     "Ethernet"),
+    ("xoverpi", "Raspberry Pi 3", '<a href="/astro/firstscope">FirstScope</a>',
+     "Wi-Fi"),
+    ("eclipticam", "Raspberry Pi 5, 1 GB",
+     '<a href="/astro/eclipticam/v3w">Ecliptic Camera, wide</a> and '
+     '<a href="/astro/eclipticam/hq16">narrow</a>',
+     "Ethernet to a mesh Wi-Fi point, with its own Wi-Fi as a fallback"),
+]
+
+
+def render_astro_hardware(*, theme_css_js):
+    """/astro/hardware: the machines behind the four cameras."""
+    pis = "".join(f"<tr><td>{n}</td><td>{m}</td><td>{c}</td><td>{net}</td></tr>"
+                  for n, m, c, net in _HW_PIS)
+    cams = "".join(f'<tr><td><a href="{path}">{name}</a></td><td>{optics}</td><td>{points}</td></tr>'
+                   for _f, group in CAMERA_PAIRS
+                   for path, name, _d, optics, points, _fov, _s in group)
+    return f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hardware and Software for the Overly Curious</title>
+  {theme_css_js}
+  <style>
+    body {{ font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 1rem; }}
+    .container {{ max-width: 800px; margin: 0 auto; }}
+    h1 {{ text-align: center; font-size: 1.6rem; margin: 1.5rem 0 0.3rem; }}
+    .subtitle {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.2rem; }}
+    .section {{ font-size: 1.3rem; font-weight: 600; color: var(--text-secondary); margin: 1.6rem 0 0.6rem; }}
+    p {{ font-size: 0.85rem; line-height: 1.5; margin: 0 0 0.8rem; }}
+{_SCALE_CSS}
+    .footer {{ text-align: center; font-size: 0.85rem; margin: 2rem 0 1rem; }}
+    .footer a {{ color: var(--accent); text-decoration: none; }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Hardware and Software for the Overly Curious</h1>
+    <div class="subtitle">Four cameras, three Raspberry Pis, two networks, some laptops, a phone and a big disk.</div>
+
+    <h2 class="section">The four cameras</h2>
+    <div class="scale-wrap"><table class="scale">
+    <thead><tr><th>Camera</th><th>Sensor and optics</th><th>Points</th></tr></thead>
+    <tbody>{cams}</tbody></table></div>
+
+    <h2 class="section">Three Raspberry Pis</h2>
+    <p>Each Pi takes the pictures and passes them on. One of them runs two cameras, which is why there are four cameras and only three Pis.</p>
+    <div class="scale-wrap"><table class="scale">
+    <thead><tr><th>Pi</th><th>Model</th><th>Cameras</th><th>Network</th></tr></thead>
+    <tbody>{pis}</tbody></table></div>
+    <p style="margin-top: 0.8rem;">eclipticam also has a small SSD, so it can keep its nights until they are copied across each morning, and a stepper motor that tilts the narrow camera up and down.</p>
+
+    <h2 class="section">Two networks</h2>
+    <p>Ethernet where a cable reaches, Wi-Fi where it does not.</p>
+
+    <h2 class="section">Laptops</h2>
+    <p>muppet, a ThinkPad X13, stores the frames and does most of the processing: stacking, de-rotating and making the films. puppy, an Asus, keeps the logs and archives.</p>
+
+    <h2 class="section">The 6 TB disk</h2>
+    <p>A USB disk plugged into muppet holds the frames from all four cameras. It is the most expensive thing I have bought for this.</p>
+
+    <h2 class="section">A Pixel 6a</h2>
+    <p>An old phone strapped to the side of the FirstScope. It began as an experiment in using its cameras and a pair of lasers to tell which way the telescope points. That was ultimately succeeded by using the phone&rsquo;s gyros and a program which beeps while I move the telescope by hand.</p>
+    <p>The pitch of the beep says how far to turn the telescope and its tempo how far to tilt it: the lower and slower, the closer to the pole. The stars in each new picture give the true position, and the gyros fill in between pictures. Aiming by ear on 3 November 2026 put the pole 0.17&deg; from the centre of the view.</p>
+
+    <h2 class="section">Focusing software</h2>
+    <p>I focus by hand, with no motor. A web page on my laptop shows a live picture from the camera and a number for how sharp it is. I turn the focus and watch the stars shrink and the number rise. The FirstScope and the narrow Ecliptic Camera were both focused this way.</p>
+
+    <h2 class="section">The pipeline: from shutter to website</h2>
+    <p>The three Pis take pictures from dusk to dawn, each exposure lasting from seconds to a minute. Two Pis&rsquo; frames are on muppet by dawn. The third, eclipticam, keeps its two cameras&rsquo; frames on its own disk and copies them over at about nine in the morning.</p>
+    <p>Processing starts as the night ends. First, every frame&rsquo;s brightness is measured, which gives the brightness chart within about a quarter of an hour. Bright, cloud-lit frames are left out of the stacked pictures, and eclipticam leaves its cloudiest half-hours behind altogether.</p>
+    <p>Next come the pictures. Stacking keeps the brightest value each pixel saw all night, which draws star trails. Sliding a ten-minute stack through the night makes a film. On clear enough nights, the software matches the stars it sees to a star catalogue, works out exactly where the camera was pointing, then turns each frame back against the Earth&rsquo;s rotation so the stars stay as points.</p>
+    <p>Muppet does most of this, and eclipticam makes one camera&rsquo;s pictures itself. In winter everything is usually on the website by late morning. A situation report, the <a href="/astro" style="color: var(--accent);">sitrep</a>, is refreshed every 15 minutes and says what is done, running or queued.</p>
+    <p>The pipeline is my own, mostly Python. It stands on free software: NumPy, SciPy, Astropy, OpenCV, Pillow and Matplotlib for the sums and pictures, PyEphem for the Sun, and FFmpeg for the films.</p>
+
+    <div class="footer"><a href="/astro">&larr; Astro</a> &middot; <a href="/astro/project">The Project Explained</a> &middot; <a href="/contents">Home</a></div>
+  </div>
+</body>
+</html>'''
 
 
 def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
-    cards = "".join(_card(c) for c in CAMERAS)
+    cards = "".join(_card(c) for c in HUB_TOP) + _camera_cards()
     # Last night's darkness is the news: it leads the page, above the sitrep
     # (Peter 11-24, 12-21: the graph he looks at every morning).
     dark_html = ""
@@ -695,43 +881,44 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
   <title>Astro</title>
   {theme_css_js}
   <style>
-    /* 20% under the site-wide 21px root (Peter 12-29). */
-    :root {{ font-size: 16.8px; }}
     body {{ font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 1rem; }}
     .container {{ max-width: 800px; margin: 0 auto; }}
     h1 {{ text-align: center; font-size: 1.6rem; margin: 1.5rem 0 0.3rem; }}
     .subtitle {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.8rem; }}
     .intro {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; margin: 0 0 1.5rem; }}
     .dark-chart img {{ display: block; width: 100%; height: auto; background: #fff; border-radius: 12px; }}
-    .dark-cap {{ color: var(--text-secondary); font-size: 0.8rem; text-align: center; margin: 0.4rem 0 1.5rem; }}
+    .dark-cap {{ color: var(--text-secondary); font-size: 0.85rem; text-align: center; margin: 0.4rem 0 1.5rem; }}
     .dark-cap a {{ color: var(--accent); text-decoration: none; }}
     .cam-card {{ display: block; background: var(--card-bg); padding: 1rem; margin-bottom: 0.75rem; text-decoration: none; color: inherit; }}
     .cam-card:hover {{ opacity: 0.85; }}
     .cam-title {{ font-size: 1.05rem; font-weight: 600; color: var(--accent); }}
     .cam-desc {{ font-size: 0.85rem; color: var(--text-secondary); margin: 0.4rem 0 0; line-height: 1.5; }}
-    .section {{ font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin: 1.6rem 0 0.6rem; }}
-    .badge {{ display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.5rem; font-size: 0.7rem; font-weight: 400; color: var(--text-secondary); background: var(--divider, #2C2C2E); border-radius: 6px; vertical-align: middle; }}
-    .footer {{ text-align: center; color: var(--text-secondary); font-size: 0.75rem; margin: 2rem 0 1rem; }}
-    .sr-head {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0 0 0.4rem; }}
+    .section {{ font-size: 1.3rem; font-weight: 600; color: var(--text-secondary); margin: 1.6rem 0 0.6rem; }}
+    .badge {{ display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.5rem; font-size: 0.85rem; font-weight: 400; color: var(--text-secondary); background: var(--divider, #2C2C2E); border-radius: 6px; vertical-align: middle; }}
+    .footer {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin: 2rem 0 1rem; }}
+    .sr-head {{ color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 0.4rem; }}
     .sr-warn {{ color: var(--warning); font-size: 0.85rem; margin: 0 0 0.6rem; }}
     .sr-act {{ list-style: none; padding: 0; margin: 0 0 0.8rem; font-size: 0.85rem; line-height: 1.5; }}
-    .sr-rows {{ background: var(--card-bg); border-radius: 12px; padding: 0.3rem 0.8rem; margin-bottom: 0.6rem; }}
+    .sr-rows {{ background: var(--card-bg); border-radius: 12px; padding: 0.3rem 0.8rem; margin-bottom: 1.5rem; }}
     .sr-row {{ display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0; text-decoration: none; color: inherit; font-size: 0.85rem; border-bottom: 1px solid var(--divider); }}
     .sr-row:last-child {{ border-bottom: none; }}
     .sr-row .sw {{ flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; }}
     .sr-name {{ font-weight: 600; color: var(--accent); }}
     .sr-row .sr-last {{ margin: 0 0 0 auto; text-align: right; color: var(--text-secondary); }}
     .sr-row .sr-bad {{ color: var(--error); }}
-    .sr-more {{ font-size: 0.85rem; color: var(--text-secondary); margin: 0 0 1.5rem; }}
-    .sr-more a {{ color: var(--accent); text-decoration: none; font-weight: 600; }}
     .sr-chart {{ margin-bottom: 1.5rem; }}
     .sr-svg {{ display: block; width: 100%; height: auto; border-radius: 12px; }}
-    .sr-cap {{ color: var(--text-secondary); font-size: 0.75rem; line-height: 1.4; margin-top: 0.3rem; }}
-    .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
+    .sr-cap {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.4; margin-top: 0.3rem; }}
+    .sr-late {{ margin-left: 0.5rem; padding: 0.05rem 0.45rem; font-size: 0.85rem; font-weight: 600; color: #000; background: var(--warning); border-radius: 6px; vertical-align: middle; }}
     .spark {{ display: block; width: 100%; height: auto; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
 {_SCALE_CSS}
-    .cam-dates {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0.1rem 0 0.2rem; }}
+    .cam-pair {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0.75rem; margin-bottom: 0.75rem; }}
+    .cam-pair .cam-card {{ margin-bottom: 0; }}
+    .cam-spec {{ display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0.7rem 0 0; font-size: 0.85rem; line-height: 1.4; }}
+    .cam-spec dt {{ color: var(--text-secondary); }}
+    .cam-spec dd {{ margin: 0; }}
+    .cam-dates {{ color: var(--text-secondary); font-size: 0.85rem; margin: 0.1rem 0 0.2rem; }}
     .latest-line {{ font-size: 0.85rem; color: var(--text-secondary); margin: 0.2rem 0 0.9rem; line-height: 1.6; }}
     .latest-line a {{ color: var(--accent); text-decoration: none; white-space: nowrap; }}
     :root[data-theme="light"] .subtitle, :root[data-theme="light"] .intro, :root[data-theme="light"] .cam-desc {{ color: var(--text); }}
@@ -746,7 +933,6 @@ def render_astro_hub(*, theme_css_js, dark_chart_url=None, sitrep_html=""):
 {dark_html}
 {sitrep_html}
 {cards}
-{_CAMERA_SCALE_TABLE}
 {collections}
 {historical}
     <div class="footer">
@@ -835,19 +1021,19 @@ def render_astro_project(*, theme_css_js, startrails_url=None, deep_url=None,
     body {{ font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 1rem; }}
     .container {{ max-width: 760px; margin: 0 auto; }}
     h1 {{ font-size: 1.6rem; margin: 1.5rem 0 0.4rem; line-height: 1.25; }}
-    .subtitle {{ color: var(--text-secondary); font-size: 1rem; font-style: italic; margin-bottom: 1.2rem; }}
+    .subtitle {{ color: var(--text-secondary); font-size: 0.85rem; font-style: italic; margin-bottom: 1.2rem; }}
     h2 {{ font-size: 1.15rem; margin: 1.8rem 0 0.5rem; }}
-    p, li {{ line-height: 1.6; font-size: 0.95rem; }}
+    p, li {{ line-height: 1.6; font-size: 0.85rem; }}
     ul {{ padding-left: 1.2rem; }}
     figure {{ margin: 1.2rem 0; }}
     figure img {{ width: 100%; height: auto; display: block; border-radius: 12px; }}
-    figcaption {{ color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.4rem; line-height: 1.4; }}
+    figcaption {{ color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.4rem; line-height: 1.4; }}
     .ba-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; margin: 1rem 0 0.3rem; }}
     .ba-grid.fan3 {{ grid-template-columns: repeat(3, 1fr); }}
     .ba-grid img {{ width: 100%; height: auto; display: block; border-radius: 8px; }}
-    .cap {{ color: var(--text-secondary); font-size: 0.8rem; line-height: 1.4; margin: 0 0 1.2rem; }}
+    .cap {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.4; margin: 0 0 1.2rem; }}
     a {{ color: var(--accent); text-decoration: none; }}
-    .nav {{ text-align: center; color: var(--text-secondary); font-size: 0.8rem; margin: 2rem 0 1rem; }}
+    .nav {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin: 2rem 0 1rem; }}
   </style>
 </head>
 <body>
@@ -874,8 +1060,10 @@ def render_astro_project(*, theme_css_js, startrails_url=None, deep_url=None,
       <li><b>Stars down to magnitude 9.7</b> in one night&#39;s stack, far below what the eye can see from the garden.</li>
       <li><b>8 cameras</b> experimented with so far, from a &pound;25 Pi camera to a Canon DSLR and a tabletop telescope.</li>
     </ul>
-    <h2>What next</h2>
-    <p>The proof of concept is done, and I am now consolidating what I have. I want to see how far I can take this concept.</p>
+    <h2>DIY or Buy?</h2>
+    <p>There are excellent automated telescopes costing less than &pound;500. Dwarflab make great instruments for astrophotography, and Sky-Watcher make telescopes for immediate viewing: a GoTo telescope. Celestron and Meade pioneered this technology for the hobbyist in the &rsquo;90s.</p>
+    <p>My DIY approach has been led by my desire to use all my own software. I am a programmer after all. That has given me a topic to exercise my exploration of current programming techniques.</p>
+    <p>Initially I used just the things I had to hand: a few old Raspberry Pis and a v1 camera. The most expensive thing I have bought is a big disk for storing the data, but it&rsquo;s the kind of thing I needed anyway. The next step is mechanicals, which I want to learn how to do.</p>
     <p>A city sky is not a dead end. It just asks for patience and software. Every night&#39;s results go up each morning at <a href="/astro">www.petergrecian.co.uk/astro</a>.</p>
 
     <div class="nav"><a href="/astro">&larr; Astro</a> &middot; <a href="/contents">Home</a></div>
@@ -907,9 +1095,9 @@ def render_astro_stub(*, theme_css_js, title, image_url=None, caption=None, subn
     .subnav-link {{ display: inline-block; padding: 0.4rem 0.85rem; font-size: 0.85rem; font-weight: 500; color: var(--text); background: var(--card-bg, #161616); border: 1px solid var(--divider, #2C2C2E); border-radius: 999px; text-decoration: none; transition: border-color 0.15s ease, color 0.15s ease; }}
     .subnav-link:hover {{ border-color: var(--accent, #007AFF); color: var(--accent, #007AFF); }}
     .subnav-link.active {{ background: var(--accent, #007AFF); border-color: var(--accent, #007AFF); color: #fff; }}
-    .tag {{ color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 1.5rem; }}
+    .tag {{ color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem; }}
     .sample {{ width: 100%; height: auto; background: #000; display: block; }}
-    .caption {{ color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.5rem; }}
+    .caption {{ color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.5rem; }}
     .nav {{ margin-top: 2rem; font-size: 0.85rem; }}
     .nav a {{ color: var(--accent); text-decoration: none; }}
   </style>
@@ -1654,7 +1842,7 @@ def _render_calendar_bar(camera, window_label, weeks, months):
     more = ''
     # Only worth an index if there's history beyond the window on screen.
     if len(weeks) > 1 or len(months) > 1:
-        more = (f'<a class="more-link" href="/astro/{camera}/nights">'
+        more = (f'<a class="more-link" href="/astro/{camera_path(camera)}/nights">'
                 f'browse all nights &rarr;</a>')
     return (f'<div class="calendar-bar">'
             f'<span class="window-label">{window_label}</span>{more}</div>')
@@ -1680,8 +1868,8 @@ def render_astro_nights_index(*, theme_css_js, title, camera, weeks, months,
             f'night{"" if it["count"] == 1 else "s"}</span></a>'
             for it in items)
 
-    weeks_html = _rows(weeks, lambda w: f'/astro/{camera}/week/{w["start"]}')
-    months_html = _rows(months, lambda m: f'/astro/{camera}/month/{m["key"]}')
+    weeks_html = _rows(weeks, lambda w: f'/astro/{camera_path(camera)}/week/{w["start"]}')
+    months_html = _rows(months, lambda m: f'/astro/{camera_path(camera)}/month/{m["key"]}')
     span = ''
     if weeks:
         span = (f'{total_nights} night{"" if total_nights == 1 else "s"} '
@@ -1700,11 +1888,11 @@ def render_astro_nights_index(*, theme_css_js, title, camera, weeks, months,
     .container {{ max-width: 700px; margin: 0 auto; }}
     h1 {{ text-align: center; font-size: 1.6rem; margin: 1rem 0 0.2rem; }}
     .subtitle {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem; }}
-    h2 {{ font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin: 1.6rem 0 0.5rem; font-weight: 500; }}
+    h2 {{ font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin: 1.6rem 0 0.5rem; font-weight: 500; }}
     .idx-row {{ display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0.9rem; background: var(--card-bg); border-radius: 12px; margin-bottom: 0.35rem; text-decoration: none; color: inherit; }}
     .idx-row:hover {{ opacity: 0.85; }}
     .idx-label {{ color: var(--accent); }}
-    .idx-count {{ color: var(--text-secondary); font-size: 0.8rem; }}
+    .idx-count {{ color: var(--text-secondary); font-size: 0.85rem; }}
     .empty {{ color: var(--text-secondary); font-size: 0.85rem; }}
     .jump {{ display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: -0.6rem 0 1rem; }}
     .jump a {{ padding: 0.4rem 0.85rem; font-size: 0.85rem; color: var(--accent); background: var(--card-bg); border: 1px solid var(--divider, #2C2C2E); border-radius: 999px; text-decoration: none; }}
@@ -1719,17 +1907,17 @@ def render_astro_nights_index(*, theme_css_js, title, camera, weeks, months,
     <h1>{title}</h1>
     <div class="subtitle">{span}</div>
     <nav class="jump">
-      <a href="/astro/{camera}/all">all nights</a>
+      <a href="/astro/{camera_path(camera)}/all">all nights</a>
       <a href="#months">months</a>
       <a href="#weeks">weeks</a>
-      {f'<a href="/astro/{camera}/dark">dark nights ({n_dark})</a>' if n_dark else ''}
+      {f'<a href="/astro/{camera_path(camera)}/dark">dark nights ({n_dark})</a>' if n_dark else ''}
     </nav>
     <h2 id="weeks">weeks</h2>
     {weeks_html}
     <h2 id="months">months</h2>
     {months_html}
-    <a class="all-link" href="/astro/{camera}/all">every night on one page</a>
-    <div class="footer"><a href="/astro/{camera}">&larr; last 7 days</a>
+    <a class="all-link" href="/astro/{camera_path(camera)}/all">every night on one page</a>
+    <div class="footer"><a href="/astro/{camera_path(camera)}">&larr; last 7 days</a>
       &middot; <a href="/astro">Astro</a> &middot; <a href="/contents">Home</a></div>
   </div>
 </body>
@@ -1745,6 +1933,7 @@ CAMERA_SUBTITLES = {
     "astrocam": "night-by-night colour sweeps and stacks with a camera "
                 "facing north and towards the pole and zenith",
 }
+CAMERA_SUBTITLES["eclipticam-hq16"] = CAMERA_SUBTITLES["eclipticam"]
 CAMERA_SUBTITLES["firstscope"] = ("Night by night through the 76 mm Newtonian at "
                                   "prime focus")
 DEFAULT_CAMERA_SUBTITLE = "night-by-night colour sweeps and stacks"
@@ -1824,18 +2013,14 @@ def _no_thumb_text(s):
 
 
 def render_eclipticam_subnav(active_slug):
-    """Subnav bar for Eclipticam pages.
-    Links:
-      - Overview: /astro/eclipticam
-      - v3w Wide View: /astro/eclipticam/v3w
-      - HQ16 Narrow View: /astro/eclipticam/hq16
-      - History of the Cameras: /astro/eclipticam/history
-    """
+    """Links between the two ecliptic cameras, their history and the hardware.
+    No page for the Pi itself: visitors go to cameras, not hosts (Peter
+    2027-01-01)."""
     tabs = [
-        ("overview", "/astro/eclipticam", "Overview"),
-        ("v3w", "/astro/eclipticam/v3w", "v3w Wide View"),
-        ("hq16", "/astro/eclipticam/hq16", "HQ16 Narrow View"),
-        ("history", "/astro/eclipticam/history", "History of the Cameras"),
+        ("v3w", "/astro/eclipticam/v3w", "Wide camera"),
+        ("hq16", "/astro/eclipticam/hq16", "Narrow camera"),
+        ("history", "/astro/eclipticam/history", "History of the cameras"),
+        ("hardware", "/astro/hardware", "Hardware and software"),
     ]
     items = []
     for slug, url, label in tabs:
@@ -1884,8 +2069,9 @@ def render_astro_camera_calendar(*, theme_css_js, title, camera,
     if subtitle is None:
         subtitle = CAMERA_SUBTITLES.get(camera, DEFAULT_CAMERA_SUBTITLE)
 
-    if camera == "eclipticam" and subnav_html is None:
-        subnav_html = render_eclipticam_subnav("overview")
+    if camera in ("eclipticam", "eclipticam-hq16") and subnav_html is None:
+        subnav_html = render_eclipticam_subnav(
+            "hq16" if camera == "eclipticam-hq16" else "v3w")
     else:
         subnav_html = subnav_html or ""
 
@@ -1975,7 +2161,7 @@ def render_astro_camera_calendar(*, theme_css_js, title, camera,
                 stats = ("cloudy" if dc == 0 else
                          f"{dc * 30} min dark") + (f" &middot; {stats}" if tier == "small" and stats else "")
             cards.append(
-                f'<a class="night-card tier-{tier}" href="/astro/{camera}/night/{night}">'
+                f'<a class="night-card tier-{tier}" href="/astro/{camera_path(camera)}/night/{night}">'
                 f'<div class="night-thumb">{poster}</div>'
                 f'<div class="night-meta"><span class="night-date">{night}</span>'
                 f'<span class="night-stats">{stats}</span></div></a>')
@@ -2006,7 +2192,7 @@ def render_astro_camera_calendar(*, theme_css_js, title, camera,
     .night-grid.tiered .night-card.tier-medium {{ flex: 1 1 200px; max-width: 260px; }}
     .night-grid.tiered .night-card.tier-small {{ flex: 0 1 150px; }}
     .night-grid.tiered .night-card.tier-tiny {{ flex: 0 1 110px; }}
-    .night-card.tier-small .night-meta, .night-card.tier-tiny .night-meta {{ font-size: 0.75rem; flex-wrap: wrap; }}
+    .night-card.tier-small .night-meta, .night-card.tier-tiny .night-meta {{ font-size: 0.85rem; flex-wrap: wrap; }}
     .night-card.tier-tiny .night-thumb {{ opacity: 0.6; }}
     .night-card:hover {{ opacity: 0.85; }}
     .night-thumb {{ aspect-ratio: 2304 / 1064; background: #000; overflow: hidden; }}
@@ -2014,7 +2200,7 @@ def render_astro_camera_calendar(*, theme_css_js, title, camera,
     .no-thumb {{ color: var(--text-secondary); font-size: 0.85rem; padding: 2rem; text-align: center; }}
     .night-meta {{ display: flex; justify-content: space-between; align-items: baseline; padding: 0.45rem 0.65rem; }}
     .night-date {{ font-weight: 600; font-size: 0.85rem; }}
-    .night-stats {{ color: var(--text-secondary); font-size: 0.8rem; }}
+    .night-stats {{ color: var(--text-secondary); font-size: 0.85rem; }}
     .rig {{ max-width: 480px; margin: 0 auto 1.5rem; }}
     .rig img {{ display: block; width: 100%; height: auto; border-radius: 12px; }}
     .card.view {{ background: var(--card-bg); border-radius: 12px; padding: 0.9rem; margin: 0 0 1.5rem; }}
@@ -2024,7 +2210,7 @@ def render_astro_camera_calendar(*, theme_css_js, title, camera,
     .rig figcaption {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; margin-top: 0.5rem; }}
     .combined {{ width: 100%; height: auto; background: #fff; display: block; margin-bottom: 0.3rem; }}
     .moon-net, .sun-net {{ width: 100%; height: auto; background: #000; display: block; margin-bottom: 0.3rem; }}
-    .caption {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0 0 1.5rem; text-align: center; }}
+    .caption {{ color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 1.5rem; text-align: center; }}
     {PROV_CSS}
     .caption .prov {{ margin-bottom: 0.25rem; }}
     .empty {{ text-align: center; color: var(--text-secondary); }}
@@ -2055,10 +2241,9 @@ def render_astro_camera_calendar(*, theme_css_js, title, camera,
 </html>'''
 
 
-def _eclipticam_night_cards(nights_with_meta, windowed=False, anchor="",
+def _eclipticam_night_cards(nights_with_meta, windowed=False,
                             camera="eclipticam-v3w"):
-    """Night cards for an eclipticam sensor subpage; each links to the
-    shared night page, at `anchor` when the sensor has its own section."""
+    """Night cards for one ecliptic camera; each links to its own night page."""
     if not nights_with_meta:
         cards_html = ('<p class="empty">No nights in this window.</p>'
                       if windowed
@@ -2083,7 +2268,7 @@ def _eclipticam_night_cards(nights_with_meta, windowed=False, anchor="",
             else:
                 poster = f'<div class="no-thumb">{_no_thumb_text(s)}</div>'
             cards.append(
-                f'<a class="night-card" href="/astro/eclipticam/night/{night}{anchor}">'
+                f'<a class="night-card" href="/astro/{camera_path(camera)}/night/{night}">'
                 f'<div class="night-thumb">{poster}</div>'
                 f'<div class="night-meta"><span class="night-date">{night}</span>'
                 f'<span class="night-stats">{stats}</span></div></a>')
@@ -2138,12 +2323,12 @@ def render_eclipticam_v3w_page(*, theme_css_js, title,
     .subnav-link.active {{ background: var(--accent, #007AFF); border-color: var(--accent, #007AFF); color: #fff; }}
     .card {{ background: var(--card-bg, #161616); border-radius: 12px; padding: 1.25rem; margin: 0 0 1.5rem; }}
     .card h2, .card h3 {{ font-size: 1.1rem; font-weight: 600; margin: 0 0 0.8rem; }}
-    .card p {{ color: var(--text-secondary); font-size: 0.9rem; line-height: 1.55; margin: 0 0 0.8rem; }}
+    .card p {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.55; margin: 0 0 0.8rem; }}
     .card p:last-child {{ margin-bottom: 0; }}
     .specs-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; margin-top: 0.8rem; }}
     .spec-item {{ display: flex; flex-direction: column; background: rgba(255, 255, 255, 0.03); padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid var(--divider, #2C2C2E); }}
-    .spec-label {{ font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary, #8E8E93); margin-bottom: 0.25rem; }}
-    .spec-value {{ font-size: 0.9rem; font-weight: 500; color: var(--text, #E0E0E0); }}
+    .spec-label {{ font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary, #8E8E93); margin-bottom: 0.25rem; }}
+    .spec-value {{ font-size: 0.85rem; font-weight: 500; color: var(--text, #E0E0E0); }}
     .card.view img {{ display: block; width: 100%; height: auto; border-radius: 8px; }}
     .card.view .caption {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; margin-top: 0.6rem; }}
     .combined {{ width: 100%; height: auto; background: #fff; display: block; margin-bottom: 0.3rem; border-radius: 8px; }}
@@ -2155,7 +2340,7 @@ def render_eclipticam_v3w_page(*, theme_css_js, title,
     .no-thumb {{ color: var(--text-secondary); font-size: 0.85rem; padding: 2rem; text-align: center; }}
     .night-meta {{ display: flex; justify-content: space-between; align-items: baseline; padding: 0.45rem 0.65rem; }}
     .night-date {{ font-weight: 600; font-size: 0.85rem; }}
-    .night-stats {{ color: var(--text-secondary); font-size: 0.8rem; }}
+    .night-stats {{ color: var(--text-secondary); font-size: 0.85rem; }}
     .empty {{ text-align: center; color: var(--text-secondary); padding: 2rem; }}
     .calendar-bar {{ display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin: 1.5rem 0 0.8rem; font-size: 0.85rem; }}
     .window-label {{ color: var(--text-secondary); }}
@@ -2191,14 +2376,15 @@ def render_eclipticam_v3w_page(*, theme_css_js, title,
     {bar_html}
     {cards_html}
 
-    <div class="footer"><a href="/astro/eclipticam">&larr; Eclipticam Overview</a> &middot; <a href="/astro">Astro</a> &middot; <a href="/contents">Home</a></div>
+    <div class="footer"><a href="/astro">&larr; Astro</a> &middot; <a href="/contents">Home</a></div>
   </div>
 </body>
 </html>'''
 
 
 def render_eclipticam_hq16_page(*, theme_css_js, title, first_light_url=None,
-                                nights_with_meta=None):
+                                nights_with_meta=None,
+                                window_label='', weeks=(), months=()):
     """Dedicated page for the HQ16 narrow view on the ecliptic camera."""
     subnav_html = render_eclipticam_subnav("hq16")
     subtitle = "Raspberry Pi HQ Camera (IMX477) + 16 mm lens &middot; 22&deg; &times; 17&deg; narrow view"
@@ -2211,8 +2397,9 @@ def render_eclipticam_hq16_page(*, theme_css_js, title, first_light_url=None,
       <div class="caption">Single 60 s exposures from 13 Oct 2026, 22:30 London time. Left: the v3 Wide view showing the 100&deg; field with the HQ16 field outlined in yellow. Right: the HQ16 frame, resolving the 22.4&deg; &times; 16.9&deg; region with 19.9 arcsec/photosite resolution.</div>
     </section>'''
 
-    cards_html = _eclipticam_night_cards(nights_with_meta, anchor="#hq16",
+    cards_html = _eclipticam_night_cards(nights_with_meta, bool(weeks or months),
                                          camera="eclipticam-hq16")
+    bar_html = _render_calendar_bar("eclipticam-hq16", window_label, list(weeks), list(months))
 
     return f'''<!DOCTYPE html>
 <html lang="en">
@@ -2232,13 +2419,13 @@ def render_eclipticam_hq16_page(*, theme_css_js, title, first_light_url=None,
     .subnav-link.active {{ background: var(--accent, #007AFF); border-color: var(--accent, #007AFF); color: #fff; }}
     .card {{ background: var(--card-bg, #161616); border-radius: 12px; padding: 1.25rem; margin: 0 0 1.5rem; }}
     .card h2, .card h3 {{ font-size: 1.1rem; font-weight: 600; margin: 0 0 0.8rem; display: flex; align-items: center; }}
-    .card p {{ color: var(--text-secondary); font-size: 0.9rem; line-height: 1.55; margin: 0 0 0.8rem; }}
+    .card p {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.55; margin: 0 0 0.8rem; }}
     .card p:last-child {{ margin-bottom: 0; }}
-    .badge {{ display: inline-block; margin-left: 0.6rem; padding: 0.15rem 0.55rem; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; background: var(--accent, #007AFF); color: #fff; border-radius: 6px; }}
+    .badge {{ display: inline-block; margin-left: 0.6rem; padding: 0.15rem 0.55rem; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; background: var(--accent, #007AFF); color: #fff; border-radius: 6px; }}
     .specs-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; margin-top: 0.8rem; }}
     .spec-item {{ display: flex; flex-direction: column; background: rgba(255, 255, 255, 0.03); padding: 0.65rem 0.85rem; border-radius: 8px; border: 1px solid var(--divider, #2C2C2E); }}
-    .spec-label {{ font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary, #8E8E93); margin-bottom: 0.25rem; }}
-    .spec-value {{ font-size: 0.9rem; font-weight: 500; color: var(--text, #E0E0E0); }}
+    .spec-label {{ font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary, #8E8E93); margin-bottom: 0.25rem; }}
+    .spec-value {{ font-size: 0.85rem; font-weight: 500; color: var(--text, #E0E0E0); }}
     .card.view img {{ display: block; width: 100%; height: auto; border-radius: 8px; }}
     .card.view .caption {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; margin-top: 0.6rem; }}
     .night-grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; }}
@@ -2249,7 +2436,7 @@ def render_eclipticam_hq16_page(*, theme_css_js, title, first_light_url=None,
     .no-thumb {{ color: var(--text-secondary); font-size: 0.85rem; padding: 2rem; text-align: center; }}
     .night-meta {{ display: flex; justify-content: space-between; align-items: baseline; padding: 0.45rem 0.65rem; }}
     .night-date {{ font-weight: 600; font-size: 0.85rem; }}
-    .night-stats {{ color: var(--text-secondary); font-size: 0.8rem; }}
+    .night-stats {{ color: var(--text-secondary); font-size: 0.85rem; }}
     .empty {{ color: var(--text-secondary); }}
     .footer {{ text-align: center; font-size: 0.85rem; margin: 2rem 0 1rem; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
@@ -2269,6 +2456,7 @@ def render_eclipticam_hq16_page(*, theme_css_js, title, first_light_url=None,
 
     <section class="card">
       <h2>Nights</h2>
+      {bar_html}
       {cards_html}
     </section>
 
@@ -2286,7 +2474,7 @@ def render_eclipticam_hq16_page(*, theme_css_js, title, first_light_url=None,
       </div>
     </section>
 
-    <div class="footer"><a href="/astro/eclipticam">&larr; Eclipticam Overview</a> &middot; <a href="/astro">Astro</a> &middot; <a href="/contents">Home</a></div>
+    <div class="footer"><a href="/astro">&larr; Astro</a> &middot; <a href="/contents">Home</a></div>
   </div>
 </body>
 </html>'''
@@ -2345,18 +2533,18 @@ def render_eclipticam_history_page(*, theme_css_js, title, rig_photo_url=None,
     .rig-grid .card {{ margin-bottom: 0; }}
     .card {{ background: var(--card-bg, #161616); border-radius: 12px; padding: 1.25rem; margin: 0 0 1.5rem; }}
     .card h2, .card h3 {{ font-size: 1.1rem; font-weight: 600; margin: 0 0 0.8rem; display: flex; align-items: center; justify-content: space-between; }}
-    .card p {{ color: var(--text-secondary); font-size: 0.9rem; line-height: 1.55; margin: 0 0 0.8rem; }}
+    .card p {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.55; margin: 0 0 0.8rem; }}
     .card p:last-child {{ margin-bottom: 0; }}
     .card.view img {{ display: block; width: 100%; height: auto; border-radius: 8px; }}
     .card.view .caption {{ color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; margin-top: 0.6rem; }}
-    .badge {{ display: inline-block; padding: 0.15rem 0.55rem; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; border-radius: 6px; }}
+    .badge {{ display: inline-block; padding: 0.15rem 0.55rem; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; border-radius: 6px; }}
     .badge.active {{ background: #28cd41; color: #000; }}
     .badge.commissioning {{ background: var(--accent, #007AFF); color: #fff; }}
     .badge.retired {{ background: var(--divider, #2C2C2E); color: var(--text-secondary, #8E8E93); }}
-    .era-date {{ font-size: 0.8rem; color: var(--text-secondary); font-weight: 400; }}
+    .era-date {{ font-size: 0.85rem; color: var(--text-secondary); font-weight: 400; }}
     .history-table {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; margin-top: 0.8rem; }}
     .history-table th, .history-table td {{ padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--divider, #2C2C2E); }}
-    .history-table th {{ color: var(--text-secondary); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; }}
+    .history-table th {{ color: var(--text-secondary); text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.05em; }}
     .footer {{ text-align: center; font-size: 0.85rem; margin: 2rem 0 1rem; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
   </style>
@@ -2434,7 +2622,7 @@ def render_eclipticam_history_page(*, theme_css_js, title, rig_photo_url=None,
       </div>
     </section>
 
-    <div class="footer"><a href="/astro/eclipticam">&larr; Eclipticam Overview</a> &middot; <a href="/astro">Astro</a> &middot; <a href="/contents">Home</a></div>
+    <div class="footer"><a href="/astro">&larr; Astro</a> &middot; <a href="/contents">Home</a></div>
   </div>
 </body>
 </html>'''
@@ -2907,39 +3095,39 @@ def render_astro_storage(*, theme_css_js, capacity, inventory, month=None,
     .cap {{ margin-bottom: 0.8rem; }}
     .cap-head {{ display: flex; justify-content: space-between; align-items: baseline; font-size: 0.85rem; margin-bottom: 0.25rem; }}
     .cap-host {{ font-weight: 600; }}
-    .cap-fs {{ color: var(--text-secondary); font-weight: 400; font-size: 0.75rem; }}
-    .removable {{ font-size: 0.65rem; color: var(--accent); background: var(--card-bg); border-radius: 6px; padding: 0.05rem 0.35rem; }}
-    .cap-num {{ color: var(--text-secondary); font-size: 0.8rem; }}
-    .axis-label {{ color: var(--text-secondary); font-size: 0.72rem; margin-bottom: 0.4rem; }}
+    .cap-fs {{ color: var(--text-secondary); font-weight: 400; font-size: 0.85rem; }}
+    .removable {{ font-size: 0.85rem; color: var(--accent); background: var(--card-bg); border-radius: 6px; padding: 0.05rem 0.35rem; }}
+    .cap-num {{ color: var(--text-secondary); font-size: 0.85rem; }}
+    .axis-label {{ color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 0.4rem; }}
     .axis {{ width: 100%; height: 14px; }}
     .bar {{ height: 14px; background: var(--divider, #2C2C2E); border-radius: 4px; overflow: hidden; min-width: 2px; }}
     .bar-fill {{ height: 100%; border-radius: 4px 0 0 4px; }}
     .tiers {{ display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin: 0.5rem 0 0.5rem; }}
     .tier {{ background: var(--card-bg); border-radius: 12px; padding: 0.5rem 0.9rem; text-align: center; min-width: 90px; }}
     .tier-v {{ font-size: 1.1rem; font-weight: 600; }}
-    .tier-l {{ font-size: 0.7rem; color: var(--text-secondary); }}
+    .tier-l {{ font-size: 0.85rem; color: var(--text-secondary); }}
     .night-row {{ background: var(--card-bg); border-radius: 12px; padding: 0.6rem 0.8rem; margin-bottom: 0.5rem; }}
     .night-hd {{ display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; }}
     .nr-night {{ font-weight: 600; }}
-    .nr-cam {{ color: var(--text-secondary); font-size: 0.8rem; }}
-    .loc {{ display: flex; justify-content: space-between; align-items: baseline; font-size: 0.8rem; padding: 0.15rem 0; border-top: 1px solid var(--divider, #2C2C2E); }}
+    .nr-cam {{ color: var(--text-secondary); font-size: 0.85rem; }}
+    .loc {{ display: flex; justify-content: space-between; align-items: baseline; font-size: 0.85rem; padding: 0.15rem 0; border-top: 1px solid var(--divider, #2C2C2E); }}
     .loc-where {{ color: var(--text); }}
-    .loc-path {{ color: var(--text-secondary); font-size: 0.72rem; margin-left: 0.4rem; word-break: break-all; }}
+    .loc-path {{ color: var(--text-secondary); font-size: 0.85rem; margin-left: 0.4rem; word-break: break-all; }}
     .loc-tags {{ color: var(--text-secondary); white-space: nowrap; }}
-    .loc-fmt {{ color: var(--text-secondary); font-size: 0.7rem; padding: 0.05rem 0 0.2rem; }}
-    .sc {{ display: inline-block; padding: 0.05rem 0.4rem; font-size: 0.68rem; border-radius: 6px; margin-right: 0.3rem; }}
+    .loc-fmt {{ color: var(--text-secondary); font-size: 0.85rem; padding: 0.05rem 0 0.2rem; }}
+    .sc {{ display: inline-block; padding: 0.05rem 0.4rem; font-size: 0.85rem; border-radius: 6px; margin-right: 0.3rem; }}
     .sc-local {{ background: #1f3a1f; color: #6fcf6a; }}
     .sc-usb-stick {{ background: #2f2f3a; color: #9a9aff; }}
     .sc-deep-archive {{ background: #1f2f3a; color: #6ab0ff; }}
-    .flag {{ display: inline-block; padding: 0.05rem 0.4rem; font-size: 0.68rem; border-radius: 6px; }}
+    .flag {{ display: inline-block; padding: 0.05rem 0.4rem; font-size: 0.85rem; border-radius: 6px; }}
     .flag-drift {{ background: #3a2f1f; color: #d6a04a; }}
     /* filesystem matrix: tuned for horizontal density */
-    .mx {{ width: 100%; border-collapse: collapse; font-size: 0.7rem; }}
-    .mx th {{ color: var(--text-secondary); font-weight: 500; font-size: 0.64rem; padding: 0.18rem 0.2rem; border-bottom: 1px solid var(--divider, #2C2C2E); }}
+    .mx {{ width: 100%; border-collapse: collapse; font-size: 0.85rem; }}
+    .mx th {{ color: var(--text-secondary); font-weight: 500; font-size: 0.85rem; padding: 0.18rem 0.2rem; border-bottom: 1px solid var(--divider, #2C2C2E); }}
     .mx th:nth-child(1), .mx th:nth-child(2) {{ text-align: left; }}
     .mx td {{ padding: 0.18rem 0.2rem; }}
     .mx-col {{ text-align: center; }}
-    .mx-st {{ text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem; color: var(--text-secondary); letter-spacing: -0.02em; }}
+    .mx-st {{ text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; color: var(--text-secondary); letter-spacing: -0.02em; }}
     .mx-col-empty {{ opacity: 0.35; }}
     /* vertical zebra: alternate columns tinted so the grid reads column-wise.
        fallback for older browsers, then currentColor mix (theme-aware). */
@@ -2961,12 +3149,12 @@ def render_astro_storage(*, theme_css_js, capacity, inventory, month=None,
     .mx-lonely .mx-n {{ color: var(--warning, #FF9500); font-weight: 600; }}
     /* per-camera format footnotes */
     .cam-notes {{ margin-top: 0.6rem; }}
-    .cam-note {{ font-size: 0.72rem; color: var(--text-secondary); padding: 0.1rem 0; }}
+    .cam-note {{ font-size: 0.85rem; color: var(--text-secondary); padding: 0.1rem 0; }}
     .cam-note b {{ color: var(--text); }}
     .months {{ text-align: center; margin-bottom: 0.6rem; }}
-    .months a {{ display: inline-block; margin: 0.1rem 0.25rem; padding: 0.15rem 0.5rem; font-size: 0.75rem; color: var(--accent); background: var(--card-bg); border-radius: 8px; text-decoration: none; }}
+    .months a {{ display: inline-block; margin: 0.1rem 0.25rem; padding: 0.15rem 0.5rem; font-size: 0.85rem; color: var(--accent); background: var(--card-bg); border-radius: 8px; text-decoration: none; }}
     .months a.cur {{ color: var(--text); background: var(--divider, #2C2C2E); }}
-    .updated {{ text-align: center; color: var(--text-secondary); font-size: 0.72rem; margin-bottom: 1rem; }}
+    .updated {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem; }}
     .yes {{ color: #6fcf6a; font-weight: 600; }}
     .no {{ color: var(--text-secondary); }}
     .empty {{ text-align: center; color: var(--text-secondary); }}
@@ -3118,8 +3306,8 @@ def render_astro_disks(*, theme_css_js, capacity, inventory):
     .dk {{ background: var(--card-bg); border-radius: 12px; padding: 0.6rem 0.9rem; margin-bottom: 0.6rem; }}
     .dk-hd {{ display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.3rem; border-bottom: 1px solid var(--divider, #2C2C2E); padding-bottom: 0.25rem; }}
     .dk-col {{ font-weight: 700; font-family: ui-monospace, Menlo, monospace; color: var(--accent); }}
-    .dk-label {{ color: var(--text-secondary); font-size: 0.8rem; }}
-    .dk-cam {{ display: flex; gap: 0.6rem; align-items: baseline; font-size: 0.8rem; padding: 0.1rem 0; font-family: ui-monospace, Menlo, monospace; }}
+    .dk-label {{ color: var(--text-secondary); font-size: 0.85rem; }}
+    .dk-cam {{ display: flex; gap: 0.6rem; align-items: baseline; font-size: 0.85rem; padding: 0.1rem 0; font-family: ui-monospace, Menlo, monospace; }}
     .dk-c {{ min-width: 3.2rem; font-weight: 600; }}
     .dk-r {{ min-width: 6rem; color: var(--text); }}
     .dk-n {{ min-width: 2.5rem; color: var(--text-secondary); }}
@@ -3159,26 +3347,33 @@ def render_astro_player(*, camera, night, sources):
 
 
 def render_astro_camera_page(*, theme_css_js, title, camera, night,
-                             sections, nights, is_dashboard):
+                             sections, nights, is_dashboard, same_night=()):
     """Camera dashboard / per-night page.
 
     sections: [{label|None, summary|None, urls: {basename: presigned}}]
     nights:   ['YYYY-MM-DD', ...] newest first (for the nav strip)
+    same_night: [(camera, label)] the rig's cameras that have this night, the
+              page's own included: links to the same night through each.
     """
     nav_links = []
     for n in nights[:14]:
         cls = ' class="cur"' if n == night else ""
-        nav_links.append(f'<a{cls} href="/astro/{camera}/night/{n}">{n}</a>')
+        nav_links.append(f'<a{cls} href="/astro/{camera_path(camera)}/night/{n}">{n}</a>')
     nights_nav = (f'<div class="nights">{"".join(nav_links)}</div>'
                   if nav_links else "")
     subtitle = ("latest night" if is_dashboard else "night") + f" &middot; {night}"
     player_link = (
         f'<div class="player-link">'
-        f'<a href="/astro/{camera}/night/{night}/player">'
+        f'<a href="/astro/{camera_path(camera)}/night/{night}/player">'
         f'⚙ advanced player: frame-step, clip, compare</a>'
         f'</div>')
 
     subnav_html = render_firstscope_subnav("results") if camera == "firstscope" else ""
+    if len(same_night) > 1:
+        subnav_html = ('<nav class="subnav">' + "".join(
+            f'<a class="subnav-link{" active" if c == camera else ""}" '
+            f'href="/astro/{camera_path(c)}/night/{night}">{label}</a>'
+            for c, label in same_night) + '</nav>')
     body = "".join(_section(sec) for sec in sections) or \
         '<p class="empty">No published data for this night.</p>'
 
@@ -3196,7 +3391,7 @@ def render_astro_camera_page(*, theme_css_js, title, camera, night,
     h2 {{ font-size: 1.05rem; margin: 1.5rem 0 0.5rem; color: var(--text-secondary); }}
     .subtitle {{ text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem; }}
     .nights {{ text-align: center; margin-bottom: 1.25rem; }}
-    .nights a {{ display: inline-block; margin: 0.15rem 0.3rem; padding: 0.2rem 0.55rem; font-size: 0.8rem; color: var(--accent); background: var(--card-bg); border-radius: 8px; text-decoration: none; }}
+    .nights a {{ display: inline-block; margin: 0.15rem 0.3rem; padding: 0.2rem 0.55rem; font-size: 0.85rem; color: var(--accent); background: var(--card-bg); border-radius: 8px; text-decoration: none; }}
     .nights a.cur {{ color: var(--text); background: var(--divider, #2C2C2E); }}
     .subnav {{ display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0 auto 1rem; }}
     .subnav-link {{ display: inline-block; padding: 0.4rem 0.85rem; font-size: 0.85rem; font-weight: 500; color: var(--text); background: var(--card-bg); border: 1px solid var(--divider, #2C2C2E); border-radius: 8px; text-decoration: none; }}
@@ -3205,7 +3400,7 @@ def render_astro_camera_page(*, theme_css_js, title, camera, night,
     .player-link a {{ display: inline-block; padding: 0.4rem 0.9rem; color: var(--accent); background: var(--card-bg); border-radius: 8px; text-decoration: none; font-size: 0.85rem; }}
     .player-link a:hover {{ opacity: 0.85; }}
     img, video {{ width: 100%; height: auto; background: #000; display: block; }}
-    .caption {{ color: var(--text-secondary); font-size: 0.8rem; margin: 0.4rem 0 1.25rem; text-align: center; }}
+    .caption {{ color: var(--text-secondary); font-size: 0.85rem; margin: 0.4rem 0 1.25rem; text-align: center; }}
     .caption a.dl {{ color: var(--accent); text-decoration: none; white-space: nowrap; }}
     .caption a.dl:hover {{ text-decoration: underline; }}
     {PROV_CSS}
@@ -3214,7 +3409,7 @@ def render_astro_camera_page(*, theme_css_js, title, camera, night,
     .vz video {{ transform-origin: 0 0; }}
     .vz.zoomed {{ cursor: grab; touch-action: none; }}
     .vz.zoomed.drag {{ cursor: grabbing; }}
-    .vzbar {{ display: flex; justify-content: center; align-items: center; gap: 0.35rem; margin-top: 0.4rem; font-size: 0.8rem; color: var(--text-secondary); }}
+    .vzbar {{ display: flex; justify-content: center; align-items: center; gap: 0.35rem; margin-top: 0.4rem; font-size: 0.85rem; color: var(--text-secondary); }}
     .vzbar button {{ background: var(--card-bg); color: var(--accent); border: 0; border-radius: 8px; padding: 0.25rem 0.6rem; font: inherit; cursor: pointer; }}
     .vzbar button.on {{ color: var(--text); background: var(--divider, #2C2C2E); }}
     .vzl {{ min-width: 2.5em; text-align: center; }}
@@ -3223,13 +3418,13 @@ def render_astro_camera_page(*, theme_css_js, title, camera, night,
     .stat {{ background: var(--bg); border-radius: 10px; padding: 0.5rem 0.9rem; text-align: center; }}
     .card {{ background: var(--card-bg); border-radius: 12px; padding: 0.9rem; margin: 0 0 1.25rem; }}
     .card h3 {{ font-size: 1.05rem; font-weight: 600; margin: 0 0 0.7rem; display: flex; align-items: center; gap: 0.5rem; }}
-    .card .cn {{ display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--bg); color: var(--text-secondary); font-size: 0.8rem; font-weight: 500; }}
+    .card .cn {{ display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--bg); color: var(--text-secondary); font-size: 0.85rem; font-weight: 500; }}
     .card .caption {{ text-align: left; margin: 0.6rem 0 0; line-height: 1.4; }}
     .card .vzbar button {{ background: var(--bg); }}
     .card .vzbar button.on {{ background: var(--divider, #2C2C2E); }}
     .lede {{ margin: 0 0 0.75rem; line-height: 1.45; }}
     .stat-v {{ font-size: 1rem; font-weight: 600; }}
-    .stat-l {{ font-size: 0.7rem; color: var(--text-secondary); }}
+    .stat-l {{ font-size: 0.85rem; color: var(--text-secondary); }}
     .empty {{ text-align: center; color: var(--text-secondary); }}
     .footer {{ text-align: center; font-size: 0.85rem; margin: 2rem 0 1rem; }}
     .footer a {{ color: var(--accent); text-decoration: none; }}
@@ -3370,7 +3565,7 @@ def render_colour_max_test(theme_css_js="", urls=None):
     body {{ font-family: var(--font, system-ui, sans-serif); background: var(--bg, #111); color: var(--text, #eee); margin: 0; padding: 1rem; }}
     .container {{ max-width: 1200px; margin: 0 auto; }}
     h1 {{ font-size: 1.6rem; margin: 1rem 0 0.3rem; text-align: center; }}
-    .intro {{ text-align: center; color: var(--text-secondary, #aaa); font-size: 0.9rem; max-width: 850px; margin: 0 auto 2rem; line-height: 1.5; }}
+    .intro {{ text-align: center; color: var(--text-secondary, #aaa); font-size: 0.85rem; max-width: 850px; margin: 0 auto 2rem; line-height: 1.5; }}
     h2 {{ font-size: 1.25rem; color: var(--accent, #4a9eff); margin: 2rem 0 0.8rem; border-bottom: 1px solid var(--divider, #333); padding-bottom: 0.3rem; }}
     .grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; margin-bottom: 2rem; }}
     .card {{ background: var(--card-bg, #1a1a1a); border-radius: 8px; overflow: hidden; border: 1px solid var(--divider, #2a2a2a); }}
@@ -3378,7 +3573,7 @@ def render_colour_max_test(theme_css_js="", urls=None):
     .card .caption {{ padding: 0.75rem 1rem; }}
     .card .title {{ font-size: 0.95rem; font-weight: 600; margin-bottom: 0.2rem; }}
     {PROV_CSS}
-    .card .desc {{ font-size: 0.8rem; color: var(--text-secondary, #aaa); line-height: 1.4; }}
+    .card .desc {{ font-size: 0.85rem; color: var(--text-secondary, #aaa); line-height: 1.4; }}
     a {{ color: var(--accent, #4a9eff); text-decoration: none; }}
     .footer {{ text-align: center; font-size: 0.85rem; margin: 3rem 0 1rem; color: var(--text-secondary, #888); }}
   </style>
@@ -3603,7 +3798,7 @@ def render_astro_transients(*, theme_css_js, items, counts, selected=None):
                 (q.strip() for q in str(e.get("caption") or "").split("\n\n") if q.strip()), "")
             night_html = ""
             if e.get("night") and e.get("camera") in NIGHT_PAGE_CAMERAS:
-                night_html = (f'<a href="/astro/{e["camera"]}/night/{e["night"]}">'
+                night_html = (f'<a href="/astro/{camera_path(e["camera"])}/night/{e["night"]}">'
                               f'night page &rarr;</a>')
             play = '<span class="n-play">&#9654; video</span>' if e.get("video_key") else ""
             shot = (f'<a class="n-shot" href="{href}"><img src="{thumb}" '
@@ -3632,7 +3827,7 @@ def render_astro_transients(*, theme_css_js, items, counts, selected=None):
   {theme_css_js}
   <style>{NOTES_CSS}
     .n-shot {{ position: relative; }}
-    .n-play {{ position: absolute; left: 0.5rem; bottom: 0.5rem; background: rgba(0,0,0,0.65); color: #fff; font-size: 0.72rem; border-radius: 6px; padding: 0.15rem 0.45rem; }}
+    .n-play {{ position: absolute; left: 0.5rem; bottom: 0.5rem; background: rgba(0,0,0,0.65); color: #fff; font-size: 0.85rem; border-radius: 6px; padding: 0.15rem 0.45rem; }}
     .n-cat {{ color: var(--text-secondary); }}
   </style>
 </head>
@@ -3673,7 +3868,7 @@ def render_astro_transient_detail(*, theme_css_js, item, prev_item=None, next_it
 
     night_link = ""
     if item.get("night") and item.get("camera") in ("astrocam", "eclipticam", "canon"):
-        night_link = (f'<a class="hud-link" href="/astro/{item["camera"]}/night/{item["night"]}">'
+        night_link = (f'<a class="hud-link" href="/astro/{camera_path(item["camera"])}/night/{item["night"]}">'
                       f'Full Observing Night Page ({item["night"]}) &rarr;</a>')
 
     prev_link = ""
@@ -3746,7 +3941,7 @@ def render_astro_transient_detail(*, theme_css_js, item, prev_item=None, next_it
     }}
     .container {{ max-width: 1000px; margin: 0 auto; }}
     .breadcrumbs {{
-      font-size: 0.82rem;
+      font-size: 0.85rem;
       color: var(--text-secondary, #8e8e93);
       margin: 0.5rem 0 1.2rem;
       display: flex;
@@ -3758,7 +3953,7 @@ def render_astro_transient_detail(*, theme_css_js, item, prev_item=None, next_it
     .photo-header {{ margin-bottom: 1.2rem; }}
     .photo-tags {{ display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.4rem; }}
     .t-badge-main {{
-      font-size: 0.8rem;
+      font-size: 0.85rem;
       font-weight: 600;
       color: var(--accent, #007aff);
       background: rgba(0, 122, 255, 0.12);
@@ -3766,14 +3961,14 @@ def render_astro_transient_detail(*, theme_css_js, item, prev_item=None, next_it
       border-radius: 999px;
     }}
     .t-badge-conf {{
-      font-size: 0.72rem;
+      font-size: 0.85rem;
       color: var(--text-secondary, #8e8e93);
       background: var(--card-bg, #1c1c1e);
       padding: 0.15rem 0.5rem;
       border-radius: 999px;
     }}
     h1 {{ font-size: 2rem; margin: 0.2rem 0 0.3rem; font-weight: 700; }}
-    .photo-meta {{ color: var(--text-secondary, #8e8e93); font-size: 0.88rem; }}
+    .photo-meta {{ color: var(--text-secondary, #8e8e93); font-size: 0.85rem; }}
     .viewer-frame {{
       position: relative;
       background: #000;
@@ -3788,7 +3983,7 @@ def render_astro_transient_detail(*, theme_css_js, item, prev_item=None, next_it
     .art-figs {{ display: flex; flex-direction: column; gap: 1.2rem; }}
     .art-fig {{ margin: 0; background: var(--card-bg, #161616); border: 1px solid var(--divider, #2c2c2e); border-radius: 10px; overflow: hidden; }}
     .art-fig img {{ width: 100%; height: auto; display: block; }}
-    .art-fig figcaption {{ padding: 0.6rem 0.9rem; font-size: 0.88rem; color: var(--text-secondary, #8e8e93); }}
+    .art-fig figcaption {{ padding: 0.6rem 0.9rem; font-size: 0.85rem; color: var(--text-secondary, #8e8e93); }}
     .viewer-media img {{
       width: 100%;
       height: auto;
@@ -3804,7 +3999,7 @@ def render_astro_transient_detail(*, theme_css_js, item, prev_item=None, next_it
       background: rgba(0, 0, 0, 0.75);
       backdrop-filter: blur(6px);
       color: var(--accent, #007aff);
-      font-size: 0.75rem;
+      font-size: 0.85rem;
       padding: 0.3rem 0.7rem;
       border-radius: 6px;
       pointer-events: none;
@@ -3858,9 +4053,9 @@ def render_astro_transient_detail(*, theme_css_js, item, prev_item=None, next_it
       font-weight: 600;
       color: var(--accent, #007aff);
     }}
-    .prose-block p {{ margin: 0; font-size: 0.95rem; line-height: 1.65; color: var(--text, #e0e0e0); }}
+    .prose-block p {{ margin: 0; font-size: 0.85rem; line-height: 1.65; color: var(--text, #e0e0e0); }}
     .prose-block p + p {{ margin-top: 1rem; }}
-    .ev-list {{ margin: 0; padding-left: 1.2rem; font-size: 0.88rem; line-height: 1.55; color: var(--text-secondary, #8e8e93); }}
+    .ev-list {{ margin: 0; padding-left: 1.2rem; font-size: 0.85rem; line-height: 1.55; color: var(--text-secondary, #8e8e93); }}
     .ev-list li {{ margin-bottom: 0.35rem; }}
     .hud-link {{ display: inline-block; margin-top: 0.8rem; color: var(--accent, #007aff); font-size: 0.85rem; text-decoration: none; }}
     .hud-link:hover {{ text-decoration: underline; }}
@@ -3880,7 +4075,7 @@ def render_astro_transient_detail(*, theme_css_js, item, prev_item=None, next_it
       border-radius: 6px;
       color: var(--accent, #007aff);
       text-decoration: none;
-      font-size: 0.82rem;
+      font-size: 0.85rem;
     }}
     footer.site-footer {{ text-align: center; color: var(--text-secondary, #8e8e93); font-size: 0.85rem; margin-top: 2rem; }}
     footer.site-footer a {{ color: var(--accent, #007aff); text-decoration: none; }}
@@ -4083,12 +4278,12 @@ NOTES_CSS = '''
     h1 { text-align: center; font-size: 1.6rem; margin: 1rem 0 0.2rem; }
     .subtitle { text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.2rem; line-height: 1.5; }
     .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin-bottom: 1.2rem; }
-    .chip { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--card-bg); color: var(--text-secondary); text-decoration: none; font-size: 0.8rem; }
+    .chip { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; background: var(--card-bg); color: var(--text-secondary); text-decoration: none; font-size: 0.85rem; }
     .chip:hover { opacity: 0.85; }
     .note-line { text-align: center; font-size: 0.85rem; line-height: 1.7; color: var(--text-secondary); margin: 0 0 1.2rem; }
     .note-line a { color: var(--accent); text-decoration: none; white-space: nowrap; }
     .chip.on { color: var(--accent); }
-    .chip .n { opacity: 0.6; font-size: 0.72rem; margin-left: 0.2rem; }
+    .chip .n { opacity: 0.6; font-size: 0.85rem; margin-left: 0.2rem; }
     .n-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
     .n-card { margin: 0; background: var(--card-bg); border-radius: 8px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); grid-column: 1 / -1; }
     .n-card.n-text { grid-template-columns: minmax(0, 1fr); }
@@ -4099,13 +4294,13 @@ NOTES_CSS = '''
     .n-title { font-weight: 600; font-size: 1rem; }
     .n-title a { color: inherit; text-decoration: none; }
     .n-title a:hover { color: var(--accent); }
-    .n-meta { color: var(--text-secondary); font-size: 0.78rem; margin-top: 0.2rem; }
+    .n-meta { color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.2rem; }
     .n-meta a { color: var(--accent); text-decoration: none; }
-    .n-sum { font-size: 0.88rem; line-height: 1.55; margin: 0.5rem 0 0; }
+    .n-sum { font-size: 0.85rem; line-height: 1.55; margin: 0.5rem 0 0; }
     .n-sum + .n-sum { margin-top: 0.5rem; }
     .n-tags { margin-top: 0.55rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
-    .n-tag { font-size: 0.7rem; color: var(--text-secondary); background: rgba(255,255,255,0.05); border-radius: 999px; padding: 0.1rem 0.5rem; }
-    .n-links { display: flex; gap: 0.8rem; align-items: center; margin-top: 0.7rem; padding-top: 0.45rem; border-top: 1px solid rgba(255,255,255,0.05); font-size: 0.8rem; }
+    .n-tag { font-size: 0.85rem; color: var(--text-secondary); background: rgba(255,255,255,0.05); border-radius: 999px; padding: 0.1rem 0.5rem; }
+    .n-links { display: flex; gap: 0.8rem; align-items: center; margin-top: 0.7rem; padding-top: 0.45rem; border-top: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem; }
     .n-links a { color: var(--accent); text-decoration: none; }
     .n-read { margin-left: auto; font-weight: 500; }
     .n-more { color: var(--accent); text-decoration: none; white-space: nowrap; }
@@ -4189,7 +4384,7 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
             tags_html = ""   # keyword lists not shown (Peter 12-28); tags stay in the manifest
             night_html = ""
             if e.get("night") and inst in NIGHT_PAGE_CAMERAS:
-                night_html = (f'<a href="/astro/{inst}/night/{e["night"]}">'
+                night_html = (f'<a href="/astro/{camera_path(inst)}/night/{e["night"]}">'
                               f'night page &rarr;</a>')
             # One line (Peter 12-28): when it was written, what observed the
             # picture above and when, and, where the article reaches further,
@@ -4400,24 +4595,24 @@ NOTE_DETAIL_CSS = '''
     .d-meta a { color: var(--accent); text-decoration: none; }
     .d-fig { margin: 0 0 1.4rem; background: var(--card-bg); border-radius: 8px; overflow: hidden; }
     .d-fig img, .d-fig video { width: 100%; height: auto; display: block; background: #000; }
-    .d-fig figcaption { color: var(--text-secondary); font-size: 0.8rem; line-height: 1.5; padding: 0.6rem 0.85rem 0.75rem; }
-    .d-sum { font-size: 0.8rem; line-height: 1.65; margin: 0 0 0.8rem; }
-    .d-body { font-size: 0.8rem; line-height: 1.65; margin: 0 0 0.8rem; }  /* = .d-sum = captions, one size (Peter 12-19) */
+    .d-fig figcaption { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; padding: 0.6rem 0.85rem 0.75rem; }
+    .d-sum { font-size: 0.85rem; line-height: 1.65; margin: 0 0 0.8rem; }
+    .d-body { font-size: 0.85rem; line-height: 1.65; margin: 0 0 0.8rem; }  /* = .d-sum = captions, one size (Peter 12-19) */
     h2 { font-size: 1rem; margin: 1.6rem 0 0.5rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
     h3 { font-size: 1rem; margin: 1.2rem 0 0.4rem; font-weight: 600; }
     h4 { font-size: 0.95rem; margin: 1rem 0 0.3rem; font-weight: 600; color: var(--text-secondary); }
-    .d-nums { font-size: 0.8rem; line-height: 1.65; padding-left: 1.2rem; margin: 0; }
-    .md-l { font-size: 0.8rem; line-height: 1.65; padding-left: 1.2rem; margin: 0 0 0.8rem; }
+    .d-nums { font-size: 0.85rem; line-height: 1.65; padding-left: 1.2rem; margin: 0; }
+    .md-l { font-size: 0.85rem; line-height: 1.65; padding-left: 1.2rem; margin: 0 0 0.8rem; }
     .md-l li { margin-bottom: 0.25rem; }
     .md-tw { overflow-x: auto; margin: 0 0 1.1rem; }
-    .md-t { border-collapse: collapse; font-size: 0.86rem; min-width: 100%; }
+    .md-t { border-collapse: collapse; font-size: 0.85rem; min-width: 100%; }
     .md-t th, .md-t td { padding: 0.35rem 0.7rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--divider, #2C2C2E); }
-    .md-t th { color: var(--text-secondary); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .md-t th { color: var(--text-secondary); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
     .md-t tbody tr:last-child td { border-bottom: none; }
     .md-pre { background: var(--card-bg); border-radius: 6px; padding: 0.7rem 0.9rem; overflow-x: auto; font-size: 0.85rem; margin: 0 0 1.1rem; }
     .d-nums li { margin-bottom: 0.3rem; }
     .d-tags { margin: 1.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
-    .d-tag { font-size: 0.72rem; color: var(--text-secondary); background: rgba(255,255,255,0.05); border-radius: 999px; padding: 0.12rem 0.55rem; }
+    .d-tag { font-size: 0.85rem; color: var(--text-secondary); background: rgba(255,255,255,0.05); border-radius: 999px; padding: 0.12rem 0.55rem; }
     .d-nav { display: flex; justify-content: space-between; gap: 1rem; margin: 2rem 0 0; padding-top: 0.8rem; border-top: 1px solid var(--divider, #2C2C2E); font-size: 0.85rem; }
     .d-nav a { color: var(--accent); text-decoration: none; max-width: 45%; }
     .footer { text-align: center; font-size: 0.85rem; margin: 2rem 0 1rem; }
@@ -4451,7 +4646,7 @@ def render_astro_note_detail(*, theme_css_js, item, prev_item=None,
                  if inst in INSTRUMENT_PAGES else inst_label)
     meta = [_esc(item.get("date") or ""), inst_html]
     if item.get("night") and inst in NIGHT_PAGE_CAMERAS:
-        meta.append(f'<a href="/astro/{inst}/night/{item["night"]}">'
+        meta.append(f'<a href="/astro/{camera_path(inst)}/night/{item["night"]}">'
                     f'night {_esc(item["night"])} &rarr;</a>')
 
     figs = []
@@ -4632,7 +4827,7 @@ def provenance(camera, start=None, end=None, nights=None, night=False,
     return f'<div class="prov">{" &middot; ".join(parts)}</div>'
 
 
-PROV_CSS = ".prov { color: var(--text-secondary); font-size: 0.75rem; letter-spacing: 0.02em; }"
+PROV_CSS = ".prov { color: var(--text-secondary); font-size: 0.85rem; letter-spacing: 0.02em; }"
 
 
 INSTRUMENT_SPECS = {
@@ -4995,8 +5190,8 @@ INSTRUMENT_CSS = '''
     body { font-family: var(--font); background: var(--bg); color: var(--text); margin: 0; padding: 1rem; }
     .container { max-width: 860px; margin: 0 auto; }
     h1 { font-size: 1.6rem; margin: 1rem 0 0.2rem; }
-    .i-sub { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6; margin-bottom: 1.1rem; }
-    .i-blurb { font-size: 1rem; line-height: 1.65; margin: 0 0 1.5rem; }
+    .i-sub { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.6; margin-bottom: 1.1rem; }
+    .i-blurb { font-size: 0.85rem; line-height: 1.65; margin: 0 0 1.5rem; }
     .subnav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 0 auto 1rem; }
     .subnav-link { display: inline-block; padding: 0.4rem 0.85rem; font-size: 0.85rem; font-weight: 500; color: var(--text); background: var(--card-bg); border: 1px solid var(--divider, #2C2C2E); border-radius: 8px; text-decoration: none; }
     .subnav-link:hover { border-color: var(--accent, #007AFF); color: var(--accent, #007AFF); }
@@ -5004,40 +5199,40 @@ INSTRUMENT_CSS = '''
     .i-marks { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0 0 1.5rem; }
     .i-marks figure { margin: 0; }
     .i-marks img { width: 100%; height: auto; display: block; border-radius: 8px; }
-    .i-marks figcaption { color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.3rem; }
+    .i-marks figcaption { color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.3rem; }
     .i-tw { overflow-x: auto; margin: 0 0 1.6rem; }
-    .i-targets { border-collapse: collapse; width: 100%; font-size: 0.9rem; line-height: 1.45; }
+    .i-targets { border-collapse: collapse; width: 100%; font-size: 0.85rem; line-height: 1.45; }
     .i-targets th { text-align: left; color: var(--text-secondary); font-weight: 600; padding: 0.4rem 0.6rem 0.4rem 0; border-bottom: 1px solid var(--divider, #2C2C2E); white-space: nowrap; }
     .i-targets td { padding: 0.45rem 0.6rem 0.45rem 0; border-bottom: 1px solid var(--divider, #2C2C2E); vertical-align: top; }
     .i-targets td:nth-child(-n+3) { white-space: nowrap; }
     .i-rphoto { margin: 1rem 0 0; }
     .i-rphoto img { width: 365px; max-width: 100%; image-rendering: pixelated; display: block; }
-    .i-rphoto figcaption { color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.4rem; }
+    .i-rphoto figcaption { color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.4rem; }
     .i-quest { background: var(--card-bg); border-radius: 12px; padding: 0.9rem 1.1rem; margin: 0 0 1.6rem; }
     .i-quest h2 { margin: 0 0 0.4rem; }
-    .i-quest p { margin: 0; font-size: 0.95rem; line-height: 1.6; }
+    .i-quest p { margin: 0; font-size: 0.85rem; line-height: 1.6; }
     .i-quest .q-rows { margin: 0.9rem 0 0; background: none; padding: 0; }
     .i-quest .q-after { margin-top: 0.9rem; }
     .i-photo { margin: 0 0 1.5rem; }
     .i-photo img { display: block; width: 100%; max-width: 420px; height: auto; border-radius: 12px; margin: 0 auto; }
     .i-photo figcaption { font-size: 0.85rem; line-height: 1.55; color: var(--text-secondary); margin: 0.6rem auto 0; max-width: 520px; text-align: center; }
     h2 { font-size: 0.95rem; margin: 1.7rem 0 0.6rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-    .i-specs { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 0.35rem 1rem; font-size: 0.9rem; background: var(--card-bg); border-radius: 8px; padding: 0.9rem 1rem; }
+    .i-specs { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 0.35rem 1rem; font-size: 0.85rem; background: var(--card-bg); border-radius: 8px; padding: 0.9rem 1rem; }
     .i-specs dt { color: var(--text-secondary); }
     .i-specs dd { margin: 0; }
-    .i-hist { list-style: none; padding: 0; margin: 0; font-size: 0.9rem; line-height: 1.6; }
+    .i-hist { list-style: none; padding: 0; margin: 0; font-size: 0.85rem; line-height: 1.6; }
     .i-hist li { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); gap: 0.6rem; padding: 0.35rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
     .i-hist .when { color: var(--text-secondary); }
     .i-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.7rem; }
     .i-stat { background: var(--card-bg); border-radius: 8px; padding: 0.8rem 0.9rem; }
     .i-stat .v { font-size: 1.25rem; font-weight: 600; }
-    .i-stat .l { color: var(--text-secondary); font-size: 0.78rem; line-height: 1.45; margin-top: 0.25rem; }
-    .i-close { font-size: 0.95rem; line-height: 1.7; margin: 1rem 0 0; }
+    .i-stat .l { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.45; margin-top: 0.25rem; }
+    .i-close { font-size: 0.85rem; line-height: 1.7; margin: 1rem 0 0; }
     .i-notes { list-style: none; padding: 0; margin: 0; }
-    .i-notes li { padding: 0.5rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.92rem; }
+    .i-notes li { padding: 0.5rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem; }
     .i-notes a { color: var(--accent); text-decoration: none; }
-    .i-notes .when { color: var(--text-secondary); font-size: 0.78rem; margin-left: 0.4rem; }
-    .empty { color: var(--text-secondary); font-size: 0.9rem; }
+    .i-notes .when { color: var(--text-secondary); font-size: 0.85rem; margin-left: 0.4rem; }
+    .empty { color: var(--text-secondary); font-size: 0.85rem; }
     .footer { text-align: center; font-size: 0.85rem; margin: 2rem 0 1rem; }
     .footer a { color: var(--accent); text-decoration: none; }
 '''

@@ -99,7 +99,7 @@ body {
 header.site-header { text-align: center; margin: 1rem 0 1.8rem; }
 .header-badge {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--astro-accent);
@@ -118,7 +118,7 @@ h1 {
 }
 .subtitle {
   color: var(--text-secondary, var(--astro-text-muted));
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   max-width: 680px;
   margin: 0 auto 1.5rem;
 }
@@ -138,7 +138,7 @@ h1 {
   border: 1px solid var(--divider, var(--astro-border));
   color: var(--text-secondary, var(--astro-text-muted));
   text-decoration: none;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   transition: all 0.2s ease;
 }
 .chip:hover {
@@ -154,7 +154,7 @@ h1 {
 }
 .chip .n {
   opacity: 0.65;
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   margin-left: 0.35rem;
   background: rgba(255,255,255,0.08);
   padding: 0.05rem 0.4rem;
@@ -183,7 +183,7 @@ h1 {
   background: rgba(15, 23, 42, 0.85);
   backdrop-filter: blur(8px);
   color: var(--astro-gold);
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   font-weight: 600;
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
@@ -195,13 +195,13 @@ h1 {
   flex-direction: column;
   justify-content: center;
 }
-.hero-meta { display: flex; gap: 0.6rem; font-size: 0.78rem; margin-bottom: 0.6rem; }
+.hero-meta { display: flex; gap: 0.6rem; font-size: 0.85rem; margin-bottom: 0.6rem; }
 .hero-cat { color: var(--astro-accent); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
 .hero-target { color: var(--text-secondary, var(--astro-text-muted)); }
 .hero-title { font-size: 1.55rem; margin: 0 0 0.8rem; font-weight: 700; line-height: 1.3; }
 .hero-title a { color: inherit; text-decoration: none; }
 .hero-title a:hover { color: var(--astro-accent); }
-.hero-cap { color: var(--text-secondary, var(--astro-text-muted)); font-size: 0.92rem; line-height: 1.6; margin: 0 0 1.2rem; }
+.hero-cap { color: var(--text-secondary, var(--astro-text-muted)); font-size: 0.85rem; line-height: 1.6; margin: 0 0 1.2rem; }
 .hero-footer {
   display: flex;
   flex-wrap: wrap;
@@ -211,7 +211,7 @@ h1 {
   padding-top: 1rem;
   border-top: 1px solid rgba(255,255,255,0.08);
 }
-.hero-exp { font-size: 0.82rem; color: var(--text-secondary, var(--astro-text-muted)); font-family: monospace; }
+.hero-exp { font-size: 0.85rem; color: var(--text-secondary, var(--astro-text-muted)); font-family: monospace; }
 .hero-btn {
   display: inline-block;
   background: var(--astro-accent);
@@ -257,7 +257,7 @@ h1 {
 .p-body { padding: 1.1rem; display: flex; flex-direction: column; flex: 1; }
 .p-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
 .card-tag {
-  font-size: 0.7rem;
+  font-size: 0.85rem;
   padding: 0.15rem 0.5rem;
   border-radius: 4px;
   background: rgba(255,255,255,0.06);
@@ -268,9 +268,9 @@ h1 {
 .p-title { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.4rem; line-height: 1.35; }
 .p-title a { color: inherit; text-decoration: none; }
 .p-title a:hover { color: var(--astro-accent); }
-.p-meta { font-size: 0.78rem; color: var(--text-secondary, var(--astro-text-muted)); margin-bottom: 0.5rem; }
-.p-eq { font-size: 0.78rem; color: var(--text-secondary, var(--astro-text-muted)); margin-top: auto; padding-top: 0.4rem; border-top: 1px solid rgba(255,255,255,0.05); }
-.p-exp { font-size: 0.75rem; color: var(--astro-accent); font-family: monospace; margin-top: 0.2rem; }
+.p-meta { font-size: 0.85rem; color: var(--text-secondary, var(--astro-text-muted)); margin-bottom: 0.5rem; }
+.p-eq { font-size: 0.85rem; color: var(--text-secondary, var(--astro-text-muted)); margin-top: auto; padding-top: 0.4rem; border-top: 1px solid rgba(255,255,255,0.05); }
+.p-exp { font-size: 0.85rem; color: var(--astro-accent); font-family: monospace; margin-top: 0.2rem; }
 .empty-state { text-align: center; padding: 3rem 1rem; color: var(--text-secondary, var(--astro-text-muted)); }
 .empty-state a { color: var(--astro-accent); text-decoration: none; }
 footer.site-footer {
@@ -305,7 +305,7 @@ body {
 }
 .container { max-width: 1100px; margin: 0 auto; }
 .breadcrumbs {
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   color: var(--text-secondary, var(--astro-text-muted));
   margin: 0.5rem 0 1.2rem;
   display: flex;
@@ -317,7 +317,7 @@ body {
 .photo-header { margin-bottom: 1.5rem; }
 .photo-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
 .tag-badge {
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   padding: 0.2rem 0.65rem;
   border-radius: 999px;
   font-weight: 500;
@@ -327,7 +327,7 @@ body {
 .tag-badge.accent { color: var(--astro-accent); background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.25); }
 .tag-badge.target { color: var(--astro-nebula); background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.25); }
 h1 { font-size: 2.2rem; margin: 0.2rem 0 0.5rem; line-height: 1.25; font-weight: 700; }
-.photo-sub { color: var(--text-secondary, var(--astro-text-muted)); font-size: 0.9rem; }
+.photo-sub { color: var(--text-secondary, var(--astro-text-muted)); font-size: 0.85rem; }
 .viewer-frame {
   position: relative;
   background: #000;
@@ -346,7 +346,7 @@ h1 { font-size: 2.2rem; margin: 0.2rem 0 0.5rem; line-height: 1.25; font-weight:
   background: rgba(15, 23, 42, 0.85);
   backdrop-filter: blur(8px);
   color: var(--astro-accent);
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   padding: 0.35rem 0.8rem;
   border-radius: 6px;
   pointer-events: none;
@@ -400,7 +400,7 @@ h1 { font-size: 2.2rem; margin: 0.2rem 0 0.5rem; line-height: 1.25; font-weight:
   margin-bottom: 2.2rem;
 }
 .hud-section h3 {
-  font-size: 0.72rem;
+  font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--astro-accent);
@@ -426,9 +426,9 @@ h1 { font-size: 2.2rem; margin: 0.2rem 0 0.5rem; line-height: 1.25; font-weight:
   padding: 1.6rem 1.8rem;
 }
 .prose-block h2 { font-size: 1.15rem; margin: 0 0 0.8rem; font-weight: 600; color: var(--astro-accent); }
-.prose-block p { margin: 0 0 0.8rem; color: var(--text, var(--astro-text)); font-size: 0.95rem; line-height: 1.65; }
+.prose-block p { margin: 0 0 0.8rem; color: var(--text, var(--astro-text)); font-size: 0.85rem; line-height: 1.65; }
 .prose-block p:last-child { margin-bottom: 0; }
-.highlights-list { margin: 0; padding-left: 1.2rem; color: var(--text, var(--astro-text)); font-size: 0.92rem; line-height: 1.6; }
+.highlights-list { margin: 0; padding-left: 1.2rem; color: var(--text, var(--astro-text)); font-size: 0.85rem; line-height: 1.6; }
 .highlights-list li { margin-bottom: 0.5rem; }
 .nav-bar {
   display: flex;
@@ -668,7 +668,8 @@ def render_astro_showcase_detail(*, theme_css_js, item, prev_item=None, next_ite
 
     night_link = ""
     if night and camera in ("canon", "astrocam", "eclipticam"):
-        night_link = f'<a class="hud-link" href="/astro/{camera}/night/{night}">View Full Observing Night ({night}) &rarr;</a>'
+        from .astro import camera_path
+        night_link = f'<a class="hud-link" href="/astro/{camera_path(camera)}/night/{night}">View Full Observing Night ({night}) &rarr;</a>'
 
     prev_link = ""
     if prev_item:

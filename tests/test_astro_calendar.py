@@ -304,7 +304,7 @@ class TestEclipticamThumbnails:
         mywebsite._S3_CLIENTS.clear()
         with patch.object(mywebsite, "boto3") as fake:
             fake.client.return_value = client
-            result = mywebsite.lambda_handler(make_event("/astro/eclipticam"), make_context())
+            result = mywebsite.lambda_handler(make_event("/astro/eclipticam/v3w/all"), make_context())
             assert result["statusCode"] == 200
             # Both entries (even the one with thumb.jpg in manifest) should use max.jpg
             assert all(k.endswith("/max.jpg") for k in signed_keys
