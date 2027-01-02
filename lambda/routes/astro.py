@@ -4644,7 +4644,8 @@ def render_astro_note_detail(*, theme_css_js, item, prev_item=None,
     inst_label = _note_label(inst)
     inst_html = (f'<a href="{INSTRUMENT_PAGES[inst]}">{inst_label}</a>'
                  if inst in INSTRUMENT_PAGES else inst_label)
-    meta = [_esc(item.get("date") or ""), inst_html]
+    # "Written", as on the index: the date is the note's, not the sky's (Peter 2027-01-02)
+    meta = [x for x in (f'Written {_esc(item["date"])}' if item.get("date") else "", inst_html) if x]
     if item.get("night") and inst in NIGHT_PAGE_CAMERAS:
         meta.append(f'<a href="/astro/{camera_path(inst)}/night/{item["night"]}">'
                     f'night {_esc(item["night"])} &rarr;</a>')
@@ -4663,7 +4664,7 @@ def render_astro_note_detail(*, theme_css_js, item, prev_item=None,
         prov = provenance(None if cam == "none" else cam,
                           f.get("taken_start"), f.get("taken_end"),
                           f.get("nights"), night=True,
-                          field=f.get("field"))
+                          field=f.get("field")) if f.get("stamp", True) else ""
         cap = (f'<figcaption>{prov}{_esc(f.get("caption") or "")}</figcaption>'
                if f.get("caption") or prov else "")
         # A figure with a video_key is an animation: the still is its

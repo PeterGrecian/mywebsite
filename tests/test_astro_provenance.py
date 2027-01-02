@@ -49,6 +49,14 @@ def test_camera_none_drops_the_name_and_keeps_the_rest():
     assert '<div class="prov">6 to 10 Aug 2026</div>c' in html
 
 
+def test_stamp_false_leaves_the_caption_alone_and_date_says_written():
+    item = {"title": "t", "instrument": "astrocam", "date": "2026-12-28", "figures": [
+        {"url": "a", "caption": "c", "taken_start": "2026-08-06", "stamp": False}]}
+    html = _astro().render_astro_note_detail(theme_css_js="", item=item)
+    assert "<figcaption>c</figcaption>" in html
+    assert "Written 2026-12-28 &middot; " in html
+
+
 def test_hub_renders():
     # 2026-10-10: a second _card in this module shadowed the hub's and /astro
     # 500'd on every request.
