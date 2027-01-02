@@ -4394,7 +4394,7 @@ def render_astro_notes(*, theme_css_js, items, counts, selected=None):
             written = f'Written {_esc(e["date"])}' if e.get("date") else ""
             if thumb:
                 cam = f0.get("camera")
-                same = (not cam or camera_label(cam).replace("-", " ").lower()
+                same = (cam in (None, "", "none") or camera_label(cam).replace("-", " ").lower()
                         == inst_label.replace("-", " ").lower())
                 obs = f'observed with {inst_html if same else _esc(camera_label(cam))}'
                 if f0.get("taken_start"):
@@ -4657,8 +4657,10 @@ def render_astro_note_detail(*, theme_css_js, item, prev_item=None,
         # Which camera and when: the figure's own (add-note's camera/taken),
         # else the entry's instrument with no date, since an entry's night
         # is often not the span its figures were stacked from.
-        prov = provenance(f.get("camera") or
-                          (inst if inst in CAMERA_LABELS else None),
+        # "camera: none" on the card drops the name, for an entry whose
+        # one camera is already in the line under the title (Peter 2027-01-02).
+        cam = f.get("camera") or (inst if inst in CAMERA_LABELS else None)
+        prov = provenance(None if cam == "none" else cam,
                           f.get("taken_start"), f.get("taken_end"),
                           f.get("nights"), night=True,
                           field=f.get("field"))
