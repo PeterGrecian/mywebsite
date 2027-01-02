@@ -332,7 +332,16 @@ SITREP_CHART_WEEKS = 12
 # its provisional cal looks ~1.5 mag bright), xoverpi 18.1 at 2.81 bits
 # (IQR +-0.12 mag, 8 nights). Night pages keep the cameras' own SKY_MAG.
 SITREP_MATCH = {"eclipticam-v3w": 0.25, "eclipticam-hq16": 0.74}  # hq16: 1.53 less the 0.79 its new star-based cal moved
+# The offset was fitted with the camera low over the city. From 12-29 the mount
+# points it higher, and with the offset it read ~1 mag darker than the other
+# cameras; on its own star-based SKY_MAG it is within ~0.4 (12-30..01-01).
+SITREP_MATCH_UNTIL = {"eclipticam-hq16": "2026-12-28"}  # last night it applies
 SITREP_MATCHED_ZERO = {}  # xoverpi now has SKY_MAG (same 18.1 at 2.81)
+
+
+def _sitrep_match(camera, night):
+    until = SITREP_MATCH_UNTIL.get(camera)
+    return 0.0 if until and (night or "") > until else SITREP_MATCH.get(camera, 0.0)
 
 
 def sitrep_mag(camera, night, stops):
@@ -343,7 +352,7 @@ def sitrep_mag(camera, night, stops):
         m0, s0 = SITREP_MATCHED_ZERO[camera]
         return m0 - MAG_PER_STOP * (stops - s0)
     m = sky_mag(camera, night, stops)
-    return None if m is None else m + SITREP_MATCH.get(camera, 0.0)
+    return None if m is None else m + _sitrep_match(camera, night)
 # Sitrep long charts only (Peter 12-14): nights on the same sensor before its
 # first SKY_MAG entry, put on the scale by carrying a calibration backwards,
 # and drawn hollow as estimates. astrocam: imx708 from 07-29, no glass until
@@ -362,7 +371,7 @@ def sitrep_mag_est(camera, night, stops):
     bf = SITREP_BACKFILL.get(camera)
     if not bf or night < bf[0]:
         return None, False
-    return bf[1] - MAG_PER_STOP * (stops - bf[2]) + SITREP_MATCH.get(camera, 0.0), True
+    return bf[1] - MAG_PER_STOP * (stops - bf[2]) + _sitrep_match(camera, night), True
 # matplotlib's default cycle, as on the usual night and week charts.
 SITREP_COLOURS = {"astrocam": "#1f77b4", "xoverpi": "#ff7f0e",
                   "eclipticam-v3w": "#2ca02c", "eclipticam-hq16": "#9467bd"}
@@ -1213,7 +1222,12 @@ SKY_MAG = {
     "eclipticam-v3w": _ECLIPTICAM_V3W_MAG,
     # Star-based, astro-science 2026-12-13 (1511 Hipparcos stars, 12-11);
     # optics-only, so from 10-14. Replaces 17.8 @ 5.49, which was on the wrong basis.
-    "eclipticam-hq16": [("2026-10-14", 15.56, 9.51, False)],
+    # 12-29..01-01: lens stopped down, 3.8x less light; star-based over four clear
+    # hours (astro-hq16 2027-01-02), the 12-29 start inferred. From 01-02 the ring
+    # is taken as reopened: provisional until the first clear night's stars.
+    "eclipticam-hq16": [("2026-10-14", 15.56, 9.51, False),
+                        ("2026-12-29", 17.80, 4.75, False),
+                        ("2027-01-02", 15.56, 9.51, True)],
     "canon": [("2026-08-10", 18.1, 8.80, True)],
     # Provisional, matched to astrocam on clear moonless nights, not star-based
     # (astro xoverpi/camera.json sky_mag_notes, 2026-12-13).
